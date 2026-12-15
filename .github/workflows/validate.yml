@@ -4,8 +4,10 @@ on:
   push:
     branches:
       - main
+      - chore/github-actions-powershell-validation
     paths:
       - setup-infrastructure-v1.4.2.ps1
+      - .github/workflows/validate.yml
   pull_request:
     branches:
       - main
