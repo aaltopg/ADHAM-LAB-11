@@ -13,6 +13,7 @@ on:
   pull_request:
     branches:
       - main
+      - chore/github-actions-powershell-validation
     paths:
       - setup-infrastructure-v1.4.2.ps1
       - setup-infrastructure-v1.4.3.ps1
@@ -22,6 +23,47 @@ permissions:
   contents: read
 
 jobs:
+  windows-powershell-51-encoding:
+    name: Windows PowerShell 5.1 encoding and syntax check
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify UTF-8 BOM, signature, and syntax (do not execute)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = 'setup-infrastructure-v1.4.3.ps1'
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $file).Path)
+
+          if ($bytes.Length -lt 3 -or $bytes[0] -ne 0xEF -or $bytes[1] -ne 0xBB -or $bytes[2] -ne 0xBF) {
+            throw 'Expected UTF-8 BOM was not found.'
+          }
+
+          $content = [System.IO.File]::ReadAllText((Resolve-Path -LiteralPath $file).Path)
+          $signature = 'ENGINEERED WITH LOVE BY DAD. ❤️'
+          if (-not $content.Contains($signature)) {
+            throw 'The mandatory signature was not decoded correctly by Windows PowerShell 5.1.'
+          }
+
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path -LiteralPath $file).Path,
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object {
+              Write-Error ("{0}: line {1}: {2}" -f $file, $_.Extent.StartLineNumber, $_.Message)
+            }
+            throw 'Windows PowerShell 5.1 syntax validation failed.'
+          }
+
+          Write-Output 'PASS: UTF-8 BOM, signature decoding, and PowerShell 5.1 syntax. Script was not executed.'
+
   powershell-syntax:
     name: PowerShell syntax check
     runs-on: ubuntu-latest
