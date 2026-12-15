@@ -42,7 +42,7 @@ jobs:
           }
 
           $content = [System.IO.File]::ReadAllText((Resolve-Path -LiteralPath $file).Path)
-          $signature = 'ENGINEERED WITH LOVE BY DAD. ❤️'
+          $signature = 'ENGINEERED WITH LOVE BY DAD. ' + [char]0x2764 + [char]0xFE0F
           if (-not $content.Contains($signature)) {
             throw 'The mandatory signature was not decoded correctly by Windows PowerShell 5.1.'
           }
