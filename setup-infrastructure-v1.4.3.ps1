@@ -607,6 +607,22 @@ function Test-TemplateDiskBytes {
     return $true
 }
 
+function Test-LegacyReadmeBytes {
+    param([Parameter(Mandatory = $true)][byte[]]$DiskBytes)
+
+    # Exact legacy README from the repository bootstrap commit: UTF-8, no BOM, no trailing newline.
+    $legacyBytes = [System.Text.Encoding]::UTF8.GetBytes("# ADHAM-LAB-11")
+    if ($DiskBytes.Length -ne $legacyBytes.Length) {
+        return $false
+    }
+    for ($byteIndex = 0; $byteIndex -lt $legacyBytes.Length; $byteIndex++) {
+        if ($legacyBytes[$byteIndex] -ne $DiskBytes[$byteIndex]) {
+            return $false
+        }
+    }
+    return $true
+}
+
 function ConvertTo-GitOriginIdentity {
     param([AllowEmptyString()][string]$RemoteUrl)
 
@@ -890,6 +906,7 @@ $preflightHardFailures = New-Object 'System.Collections.Generic.List[string]'
 $preflightWarnings = New-Object 'System.Collections.Generic.List[string]'
 $toCreateFiles = New-Object 'System.Collections.Generic.List[string]'
 $toSkipFiles = New-Object 'System.Collections.Generic.List[string]'
+$legacyReadmePreserved = $false
 $rootNorm = Normalize-ComparablePath -PathValue $currentDir
 if ([string]::IsNullOrWhiteSpace($rootNorm)) {
     throw "Internal error: rootNorm is empty. Aborting before workspace operations."
@@ -1067,6 +1084,11 @@ foreach ($relPath in $plannedTargets) {
         $existingBytes = [System.IO.File]::ReadAllBytes($fullPath)
     } catch {
         $preflightHardFailures.Add("Cannot read existing target '$relPath': $($_.Exception.Message)")
+        continue
+    }
+    if ($relPath -ceq "README.md" -and (Test-LegacyReadmeBytes -DiskBytes $existingBytes)) {
+        $legacyReadmePreserved = $true
+        $toSkipFiles.Add($relPath)
         continue
     }
     $canonicalText = ConvertTo-CanonicalTemplateText -Text $fileContents[$relPath]
@@ -1417,8 +1439,14 @@ foreach ($relPath in $plannedTargets) {
     } catch {
         $auditErrors.Add("Cannot read target for exact audit: $relPath ($($_.Exception.Message))"); continue
     }
-    if (-not (Test-TemplateDiskBytes -RelPath $relPath -DiskBytes $diskBytes)) {
-        $auditErrors.Add("On-disk bytes differ from canonical UTF-8 template: $relPath"); continue
+    $readmeAuditPassed = $false
+    if ($relPath -ceq "README.md" -and $legacyReadmePreserved) {
+        $readmeAuditPassed = Test-LegacyReadmeBytes -DiskBytes $diskBytes
+    } else {
+        $readmeAuditPassed = Test-TemplateDiskBytes -RelPath $relPath -DiskBytes $diskBytes
+    }
+    if (-not $readmeAuditPassed) {
+        $auditErrors.Add("On-disk bytes differ from the expected canonical template or preserved legacy README: $relPath"); continue
     }
     Write-Host "[FILE AUDIT OK] $relPath ($($item.Length) bytes)" -ForegroundColor Green
 }
