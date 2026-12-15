@@ -339,8 +339,8 @@ Allowed states: `READY`, `IN PROGRESS`, `IMPLEMENTED`, `IN REVIEW`, `APPROVED`, 
 - **Date:** 2026-12-15
 - **Actor:** Human Product Owner (`@aaltopg`)
 - **Status:** READY / NOT EXECUTED
-- **Action:** Created GitHub repository `https://github.com/aaltopg/ADHAM-LAB-11.git` and prepared `setup-infrastructure-v1.4.2.ps1` with preflight checks, Git root verification, non-overwriting safe file creation, per-file content validation, excluded heavy-directory traversal, and post-setup audit.
-- **Next Step:** Review `setup-infrastructure-v1.4.2.ps1` and pass scenarios before running `INFRA-01`, inspecting generated files and `git status`/`git diff --cached` manually, committing to `main`, enabling branch protection on `main`, and starting `TASK-01A`.
+- **Action:** Created GitHub repository `https://github.com/aaltopg/ADHAM-LAB-11.git` and prepared `setup-infrastructure-v1.4.3.ps1` as an isolated candidate with preflight checks, fail-closed workspace scanning, non-overwriting safe file creation, per-file content validation, and post-setup audit.
+- **Next Step:** Keep `setup-infrastructure-v1.4.3.ps1` in review. Do not execute it or commit directly to `main`. Complete independent runtime and failure-injection tests, inspect the generated diff, and obtain explicit Product Owner approval before any merge.
 '@
 
 ".github/CODEOWNERS" = @'
