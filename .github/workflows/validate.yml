@@ -5,14 +5,17 @@ on:
     branches:
       - main
       - chore/github-actions-powershell-validation
+      - chore/setup-infrastructure-v1.4.3-candidate
     paths:
       - setup-infrastructure-v1.4.2.ps1
+      - setup-infrastructure-v1.4.3.ps1
       - .github/workflows/validate.yml
   pull_request:
     branches:
       - main
     paths:
       - setup-infrastructure-v1.4.2.ps1
+      - setup-infrastructure-v1.4.3.ps1
   workflow_dispatch:
 
 permissions:
@@ -30,25 +33,30 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $file = 'setup-infrastructure-v1.4.2.ps1'
+          $files = @(
+            'setup-infrastructure-v1.4.2.ps1',
+            'setup-infrastructure-v1.4.3.ps1'
+          )
 
-          if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
-            throw "Script file not found: $file"
-          }
-
-          $tokens = $null
-          $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile(
-            (Resolve-Path -LiteralPath $file).Path,
-            [ref]$tokens,
-            [ref]$errors
-          ) | Out-Null
-
-          if ($errors.Count -gt 0) {
-            $errors | ForEach-Object {
-              Write-Error ("Line {0}: {1}" -f $_.Extent.StartLineNumber, $_.Message)
+          foreach ($file in $files) {
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+              throw "Script file not found: $file"
             }
-            throw 'PowerShell syntax validation failed.'
-          }
 
-          Write-Output 'PASS: PowerShell syntax is valid. The setup script was not executed.'
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path -LiteralPath $file).Path,
+              [ref]$tokens,
+              [ref]$errors
+            ) | Out-Null
+
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object {
+                Write-Error ("{0}: line {1}: {2}" -f $file, $_.Extent.StartLineNumber, $_.Message)
+              }
+              throw "PowerShell syntax validation failed: $file"
+            }
+
+            Write-Output "PASS: $file syntax is valid. The setup script was not executed."
+          }
