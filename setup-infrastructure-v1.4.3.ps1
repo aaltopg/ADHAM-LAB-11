@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 #Requires -Version 5.1
 param(
     [switch]$DryRun,
