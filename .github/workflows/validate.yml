@@ -203,9 +203,8 @@ jobs:
             Assert-Equal $dirtyU.ExitCode 1 'Unstaged tracked change'
             try { Get-TrackedVerdict $dirtyU.ExitCode 0 | Out-Null; throw 'Unstaged state incorrectly passed.' } catch { if ($_.Exception.Message -notmatch 'PASS prohibited') { throw } }
 
-            Set-Content -LiteralPath (Join-Path $repo 'tracked.txt') -Value 'baseline' -NoNewline
-            Invoke-TestGit $repo @('add','tracked.txt') | Out-Null
             Set-Content -LiteralPath (Join-Path $repo 'tracked.txt') -Value 'staged' -NoNewline
+            Invoke-TestGit $repo @('add','tracked.txt') | Out-Null
             $dirtyS = Invoke-TestGit $repo @('-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--cached','--quiet')
             Assert-Equal $dirtyS.ExitCode 1 'Staged tracked change'
             try { Get-TrackedVerdict 0 $dirtyS.ExitCode | Out-Null; throw 'Staged state incorrectly passed.' } catch { if ($_.Exception.Message -notmatch 'PASS prohibited') { throw } }
