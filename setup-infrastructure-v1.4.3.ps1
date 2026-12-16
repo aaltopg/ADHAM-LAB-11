@@ -1207,6 +1207,17 @@ $script:tempInvocationId = [Guid]::NewGuid().ToString("N")
     if ($preWriteUnstaged.ExitCode -eq 1 -or $preWriteStaged.ExitCode -eq 1) {
         throw "Pre-write Git safety check found tracked changes after confirmation. No setup writes were started; restore a clean tracked worktree and rerun."
     }
+
+    # Revalidate branch identity after confirmation, immediately before any write.
+    # The workspace must still be on main; a clean alternate branch is not authorized.
+    $preWriteBranch = Invoke-Native -FilePath $preWriteGit.Path -ArgumentList @('symbolic-ref', '--short', '-q', 'HEAD')
+    if ($preWriteBranch.ExitCode -ne 0 -or $preWriteBranch.Output.Count -eq 0) {
+        throw "Pre-write Git branch inspection failed (exit $($preWriteBranch.ExitCode)): $($preWriteBranch.Output -join ' ')"
+    }
+    $preWriteBranchName = $preWriteBranch.Output[0].Trim()
+    if ($preWriteBranchName -cne 'main') {
+        throw "Pre-write Git safety check rejected branch '$preWriteBranchName'; expected 'main'. No setup writes were started."
+    }
     
     
 } catch {
@@ -1491,7 +1502,7 @@ if ($auditErrors.Count -gt 0) {
 # H. Git read-only snapshot. Check each native command's exit code.
 Write-Host "`n=== 5. GIT READ-ONLY SNAPSHOT ===" -ForegroundColor Cyan
 $gitCommand = Get-Command git -CommandType Application -ErrorAction Stop
-$status = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('status', '--no-optional-locks', '--porcelain=v1', '--untracked-files=all')
+$status = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('--no-optional-locks', 'status', '--porcelain=v1', '--untracked-files=all')
 if ($status.ExitCode -ne 0) { throw "git status --no-optional-locks --porcelain=v1 --untracked-files=all failed (exit $($status.ExitCode)): $($status.Output -join ' ')" }
 if ($status.Output.Count -gt 0) { $status.Output | ForEach-Object { Write-Host "  $_" } }
 else { Write-Host "  (clean working tree)" -ForegroundColor Gray }
