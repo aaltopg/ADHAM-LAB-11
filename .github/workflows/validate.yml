@@ -117,6 +117,12 @@ jobs:
           Assert-ThrowingIfCondition '\$preWriteStaged\.ExitCode\s+-notin\s+@\(0,\s*1\)' 'pre-write staged inspection failure'
           Assert-ThrowingIfCondition '\$status\.ExitCode\s+-ne\s+0' 'final git status failure'
           Assert-ThrowingIfCondition '\$trackedFinalState\s+-eq\s+"inspection error"' 'final tracked-state incomplete rejection'
+          if ($scriptText -notmatch '\$trackedFinalState\s+-ne\s+"no tracked staged or unstaged changes"') {
+            throw 'Final tracked-state guard does not reject dirty states.'
+          }
+          if ($scriptText -notmatch 'Pre-write safety checks failed') {
+            throw 'Pre-write fatal reporting path is missing.'
+          }
 
           # The pre-write guard must appear before the first directory creation
           # command in the executable SAFE WRITE section.
@@ -138,6 +144,9 @@ jobs:
             if ($match.Groups['args'].Value -notmatch '''-c'',\s*''diff\.autoRefreshIndex=false''') {
               throw 'A Git diff inspection call does not disable diff.autoRefreshIndex.'
             }
+            if ($match.Groups['args'].Value -notmatch '''-c'',\s*''diff\.ignoreSubmodules=none''') {
+              throw 'A Git diff inspection call does not force submodule inspection.'
+            }
           }
 
           if ($scriptText -notmatch '(?s)git status.*?--no-optional-locks.*?--porcelain=v1.*?--untracked-files=all') {
@@ -148,6 +157,85 @@ jobs:
           }
 
           Write-Output 'PASS: Git safety conditions, fail-closed branches, and pre-write ordering were structurally checked. Script was not executed.'
+
+
+      - name: Exercise isolated Git snapshot failure cases (never run setup script)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:TEMP ('adham-git-safety-' + [Guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path $root | Out-Null
+          function Invoke-TestGit {
+            param([string]$Repo, [string[]]$GitArgs)
+            $output = @(& git -C $Repo @GitArgs 2>&1)
+            return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
+          }
+          function Assert-Equal {
+            param($Actual, $Expected, [string]$Message)
+            if ($Actual -ne $Expected) { throw "$Message (expected=$Expected actual=$Actual)" }
+          }
+          function Get-TrackedVerdict {
+            param([int]$UnstagedExit, [int]$StagedExit)
+            if (($UnstagedExit -notin @(0,1)) -or ($StagedExit -notin @(0,1))) { throw 'Git inspection error: fail closed.' }
+            if ($UnstagedExit -eq 1 -or $StagedExit -eq 1) { throw 'Tracked changes detected: PASS prohibited.' }
+            return 'PASS'
+          }
+          try {
+            $repo = Join-Path $root 'main'
+            New-Item -ItemType Directory -Path $repo | Out-Null
+            Invoke-TestGit $repo @('init','-q') | Out-Null
+            Invoke-TestGit $repo @('config','user.email','ci@example.invalid') | Out-Null
+            Invoke-TestGit $repo @('config','user.name','CI Test') | Out-Null
+            Set-Content -LiteralPath (Join-Path $repo 'tracked.txt') -Value 'baseline' -NoNewline
+            Invoke-TestGit $repo @('add','tracked.txt') | Out-Null
+            Invoke-TestGit $repo @('commit','-q','-m','baseline') | Out-Null
+            $indexPath = Join-Path $repo '.git/index'
+            $indexBefore = (Get-FileHash -LiteralPath $indexPath -Algorithm SHA256).Hash
+            $cleanU = Invoke-TestGit $repo @('-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--quiet')
+            $cleanS = Invoke-TestGit $repo @('-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--cached','--quiet')
+            Assert-Equal $cleanU.ExitCode 0 'Clean unstaged snapshot'
+            Assert-Equal $cleanS.ExitCode 0 'Clean staged snapshot'
+            Assert-Equal (Get-TrackedVerdict $cleanU.ExitCode $cleanS.ExitCode) 'PASS' 'Clean verdict'
+            Assert-Equal (Get-FileHash -LiteralPath $indexPath -Algorithm SHA256).Hash $indexBefore 'Index changed during snapshot'
+
+            Set-Content -LiteralPath (Join-Path $repo 'tracked.txt') -Value 'unstaged' -NoNewline
+            $dirtyU = Invoke-TestGit $repo @('-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--quiet')
+            Assert-Equal $dirtyU.ExitCode 1 'Unstaged tracked change'
+            try { Get-TrackedVerdict $dirtyU.ExitCode 0 | Out-Null; throw 'Unstaged state incorrectly passed.' } catch { if ($_.Exception.Message -notmatch 'PASS prohibited') { throw } }
+
+            Set-Content -LiteralPath (Join-Path $repo 'tracked.txt') -Value 'baseline' -NoNewline
+            Invoke-TestGit $repo @('add','tracked.txt') | Out-Null
+            Set-Content -LiteralPath (Join-Path $repo 'tracked.txt') -Value 'staged' -NoNewline
+            $dirtyS = Invoke-TestGit $repo @('-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--cached','--quiet')
+            Assert-Equal $dirtyS.ExitCode 1 'Staged tracked change'
+            try { Get-TrackedVerdict 0 $dirtyS.ExitCode | Out-Null; throw 'Staged state incorrectly passed.' } catch { if ($_.Exception.Message -notmatch 'PASS prohibited') { throw } }
+
+            $subSource = Join-Path $root 'sub-source'
+            New-Item -ItemType Directory -Path $subSource | Out-Null
+            Invoke-TestGit $subSource @('init','-q') | Out-Null
+            Invoke-TestGit $subSource @('config','user.email','ci@example.invalid') | Out-Null
+            Invoke-TestGit $subSource @('config','user.name','CI Test') | Out-Null
+            Set-Content -LiteralPath (Join-Path $subSource 'inside.txt') -Value 'clean' -NoNewline
+            Invoke-TestGit $subSource @('add','inside.txt') | Out-Null
+            Invoke-TestGit $subSource @('commit','-q','-m','sub baseline') | Out-Null
+            $super = Join-Path $root 'super'
+            New-Item -ItemType Directory -Path $super | Out-Null
+            Invoke-TestGit $super @('init','-q') | Out-Null
+            Invoke-TestGit $super @('config','user.email','ci@example.invalid') | Out-Null
+            Invoke-TestGit $super @('config','user.name','CI Test') | Out-Null
+            $subAdd = Invoke-TestGit $super @('-c','protocol.file.allow=always','submodule','add','-q',$subSource,'deps/sub')
+            Assert-Equal $subAdd.ExitCode 0 'Local submodule setup'
+            Invoke-TestGit $super @('commit','-q','-m','add submodule') | Out-Null
+            Invoke-TestGit $super @('config','diff.ignoreSubmodules','all') | Out-Null
+            Set-Content -LiteralPath (Join-Path $super 'deps/sub/inside.txt') -Value 'dirty' -NoNewline
+            $subDirty = Invoke-TestGit $super @('-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--quiet')
+            Assert-Equal $subDirty.ExitCode 1 'Dirty submodule hidden by local ignoreSubmodules config'
+
+            try { Get-TrackedVerdict 2 0 | Out-Null; throw 'Unexpected exit code incorrectly passed.' } catch { if ($_.Exception.Message -notmatch 'Git inspection error') { throw } }
+          } finally {
+            Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+          }
+          Write-Output 'PASS: isolated clean/unstaged/staged/submodule/unexpected-exit and index-stability tests.'
 
   powershell-syntax:
     name: PowerShell syntax check
