@@ -121,12 +121,20 @@ jobs:
             $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Get-TrackedGitState'
           }, $true))
           $preWriteHelperCalls = @($helperCalls | Where-Object {
-            $_.Extent.Text -match '-UnstagedExitCode\s+\$preWriteUnstaged\.ExitCode' -and
-            $_.Extent.Text -match '-StagedExitCode\s+\$preWriteStaged\.ExitCode'
+            $elements = @($_.CommandElements | ForEach-Object { $_.Extent.Text })
+            $elements.Count -eq 5 -and
+            $elements[1] -ceq '-UnstagedExitCode' -and
+            $elements[2] -ceq '$preWriteUnstaged.ExitCode' -and
+            $elements[3] -ceq '-StagedExitCode' -and
+            $elements[4] -ceq '$preWriteStaged.ExitCode'
           })
           $finalHelperCalls = @($helperCalls | Where-Object {
-            $_.Extent.Text -match '-UnstagedExitCode\s+\$unstagedFinal\.ExitCode' -and
-            $_.Extent.Text -match '-StagedExitCode\s+\$stagedFinal\.ExitCode'
+            $elements = @($_.CommandElements | ForEach-Object { $_.Extent.Text })
+            $elements.Count -eq 5 -and
+            $elements[1] -ceq '-UnstagedExitCode' -and
+            $elements[2] -ceq '$unstagedFinal.ExitCode' -and
+            $elements[3] -ceq '-StagedExitCode' -and
+            $elements[4] -ceq '$stagedFinal.ExitCode'
           })
           if ($helperCalls.Count -ne 2 -or $preWriteHelperCalls.Count -ne 1 -or $finalHelperCalls.Count -ne 1) {
             throw 'Pre-write and final production paths must pass their matching unstaged and staged exit codes to the shared helper.'
@@ -246,22 +254,22 @@ jobs:
             Assert-Equal $branchRejected $true 'Pre-write branch identity guard must reject switched branch'
             Invoke-TestGit $repo @('switch','-q','main') | Out-Null
 
-            $cleanU = Invoke-TestGit $repo @('--no-optional-locks','--ignore-submodules=none','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--quiet')
-            $cleanS = Invoke-TestGit $repo @('--no-optional-locks','--ignore-submodules=none','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--cached','--quiet')
+            $cleanU = Invoke-TestGit $repo @('--no-optional-locks','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--ignore-submodules=none','--quiet')
+            $cleanS = Invoke-TestGit $repo @('--no-optional-locks','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--cached','--ignore-submodules=none','--quiet')
             Assert-Equal $cleanU.ExitCode 0 'Clean unstaged snapshot'
             Assert-Equal $cleanS.ExitCode 0 'Clean staged snapshot'
             Assert-Equal (Get-TrackedGitState -UnstagedExitCode $cleanU.ExitCode -StagedExitCode $cleanS.ExitCode) 'no tracked staged or unstaged changes' 'Production clean verdict'
             Assert-Equal (Get-FileHash -LiteralPath $indexPath -Algorithm SHA256).Hash $indexBefore 'Index changed during snapshot'
 
             Set-Content -LiteralPath (Join-Path $repo 'tracked.txt') -Value 'unstaged' -NoNewline
-            $dirtyU = Invoke-TestGit $repo @('--no-optional-locks','--ignore-submodules=none','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--quiet')
+            $dirtyU = Invoke-TestGit $repo @('--no-optional-locks','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--ignore-submodules=none','--quiet')
             Assert-Equal $dirtyU.ExitCode 1 'Unstaged tracked change'
             Assert-Equal (Get-TrackedGitState -UnstagedExitCode $dirtyU.ExitCode -StagedExitCode 0) 'unstaged tracked changes' 'Production unstaged verdict'
             Assert-Equal (Get-TrackedGitState -UnstagedExitCode 1 -StagedExitCode 1) 'both staged and unstaged tracked changes' 'Production combined verdict'
 
             Set-Content -LiteralPath (Join-Path $repo 'tracked.txt') -Value 'staged' -NoNewline
             Invoke-TestGit $repo @('add','tracked.txt') | Out-Null
-            $dirtyS = Invoke-TestGit $repo @('--no-optional-locks','--ignore-submodules=none','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--cached','--quiet')
+            $dirtyS = Invoke-TestGit $repo @('--no-optional-locks','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--cached','--ignore-submodules=none','--quiet')
             Assert-Equal $dirtyS.ExitCode 1 'Staged tracked change'
             Assert-Equal (Get-TrackedGitState -UnstagedExitCode 0 -StagedExitCode $dirtyS.ExitCode) 'staged tracked changes' 'Production staged verdict'
 
@@ -284,7 +292,7 @@ jobs:
             Invoke-TestGit $super @('config','diff.ignoreSubmodules','all') | Out-Null
             Invoke-TestGit $super @('config','submodule.deps/sub.ignore','all') | Out-Null
             Set-Content -LiteralPath (Join-Path $super 'deps/sub/inside.txt') -Value 'dirty' -NoNewline
-            $subDirty = Invoke-TestGit $super @('--no-optional-locks','--ignore-submodules=none','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--quiet')
+            $subDirty = Invoke-TestGit $super @('--no-optional-locks','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--ignore-submodules=none','--quiet')
             Assert-Equal $subDirty.ExitCode 1 'Dirty submodule hidden by local ignoreSubmodules config'
 
             try { Get-TrackedGitState -UnstagedExitCode 2 -StagedExitCode 0 | Out-Null; throw 'Unexpected exit code incorrectly passed.' } catch { if ($_.Exception.Message -notmatch 'Git inspection error') { throw } }
