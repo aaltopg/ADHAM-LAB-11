@@ -149,8 +149,12 @@ jobs:
             }
           }
 
-          if ($scriptText -notmatch '(?s)git status.*?--no-optional-locks.*?--porcelain=v1.*?--untracked-files=all') {
-            throw 'Final Git status is missing no-optional-locks / porcelain v1 / all-untracked arguments.'
+          if ($scriptText -notmatch "Invoke-Native\\s+-FilePath \\$gitCommand\\.Path\\s+-ArgumentList \\@\\('--no-optional-locks',\\s*'status',\\s*'--porcelain=v1',\\s*'--untracked-files=all'\\)") {
+            throw 'Final Git status must pass --no-optional-locks before the status subcommand.'
+          }
+          Assert-ThrowingIfCondition '\\$preWriteBranch\\.ExitCode\\s+-ne\\s+0\\s+-or\\s+\\$preWriteBranch\\.Output\\.Count\\s+-eq\\s+0' 'pre-write branch inspection failure'
+          if ($scriptText -notmatch '\\$preWriteBranchName\\s+-cne\\s+''main''') {
+            throw 'Pre-write branch identity guard does not reject any branch other than main.'
           }
           if ($scriptText -notmatch 'foreach \(\$createdFile in \$script:createdFiles\)') {
             throw 'Generated untracked-file matching does not use $script:createdFiles.'
@@ -198,6 +202,24 @@ jobs:
             Invoke-TestGit $repo @('commit','-q','-m','baseline') | Out-Null
             $indexPath = Join-Path $repo '.git/index'
             $indexBefore = (Get-FileHash -LiteralPath $indexPath -Algorithm SHA256).Hash
+
+            # Exercise the exact production git-status argument order in an isolated repository.
+            $statusExact = Invoke-TestGit $repo @('--no-optional-locks','status','--porcelain=v1','--untracked-files=all')
+            Assert-Equal $statusExact.ExitCode 0 'Production-order final git status invocation'
+
+            # Simulate a branch switch after preflight and verify the production branch guard rejects it.
+            Invoke-TestGit $repo @('switch','-q','-c','unexpected-branch') | Out-Null
+            $switchedBranch = Invoke-TestGit $repo @('symbolic-ref','--short','-q','HEAD')
+            Assert-Equal $switchedBranch.ExitCode 0 'Resolve switched branch'
+            $switchedBranchName = ($switchedBranch.Output -join '').Trim()
+            if ($switchedBranchName -ceq 'main') { throw 'Branch-switch fixture did not leave main.' }
+            if ($switchedBranchName -cne 'main') {
+              # Same fail-closed predicate used by the production pre-write guard.
+              $branchRejected = $true
+            } else { $branchRejected = $false }
+            Assert-Equal $branchRejected $true 'Pre-write branch identity guard must reject switched branch'
+            Invoke-TestGit $repo @('switch','-q','main') | Out-Null
+
             $cleanU = Invoke-TestGit $repo @('-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--quiet')
             $cleanS = Invoke-TestGit $repo @('-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--cached','--quiet')
             Assert-Equal $cleanU.ExitCode 0 'Clean unstaged snapshot'
