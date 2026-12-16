@@ -988,8 +988,8 @@ if ($null -eq $gitCmd) {
             }
         }
 
-        $unstaged = Invoke-Native -FilePath $gitCmd.Path -ArgumentList @('diff', '--quiet')
-        $staged = Invoke-Native -FilePath $gitCmd.Path -ArgumentList @('diff', '--cached', '--quiet')
+        $unstaged = Invoke-Native -FilePath $gitCmd.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', 'diff', '--quiet')
+        $staged = Invoke-Native -FilePath $gitCmd.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', 'diff', '--cached', '--quiet')
         $gitDirtyCheckFailed = $false
 
         if ($unstaged.ExitCode -eq 0) {
@@ -1180,6 +1180,22 @@ foreach ($relPath in $plannedTargets) {
             }
         }
     }
+}
+
+# Recheck tracked Git state after confirmation and immediately before the first write.
+# Exit 1 means dirty; any other nonzero exit is an inspection failure. Disable index refresh
+# so this read-only guard cannot update .git/index metadata.
+$preWriteGit = Get-Command git -CommandType Application -ErrorAction Stop
+$preWriteUnstaged = Invoke-Native -FilePath $preWriteGit.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', 'diff', '--quiet')
+$preWriteStaged = Invoke-Native -FilePath $preWriteGit.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', 'diff', '--cached', '--quiet')
+if ($preWriteUnstaged.ExitCode -notin @(0, 1)) {
+    throw "Pre-write Git unstaged-state inspection failed (exit $($preWriteUnstaged.ExitCode)): $($preWriteUnstaged.Output -join ' ')"
+}
+if ($preWriteStaged.ExitCode -notin @(0, 1)) {
+    throw "Pre-write Git staged-state inspection failed (exit $($preWriteStaged.ExitCode)): $($preWriteStaged.Output -join ' ')"
+}
+if ($preWriteUnstaged.ExitCode -eq 1 -or $preWriteStaged.ExitCode -eq 1) {
+    throw "Pre-write Git safety check found tracked changes after confirmation. No setup writes were started; restore a clean tracked worktree and rerun."
 }
 
 # C9: track every created object before later operations can fail.
@@ -1467,35 +1483,38 @@ if ($auditErrors.Count -gt 0) {
 # H. Git read-only snapshot. Check each native command's exit code.
 Write-Host "`n=== 5. GIT READ-ONLY SNAPSHOT ===" -ForegroundColor Cyan
 $gitCommand = Get-Command git -CommandType Application -ErrorAction Stop
-$status = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('status', '--short')
-if ($status.ExitCode -ne 0) { throw "git status --short failed (exit $($status.ExitCode)): $($status.Output -join ' ')" }
+$status = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('status', '--no-optional-locks', '--porcelain=v1', '--untracked-files=all')
+if ($status.ExitCode -ne 0) { throw "git status --no-optional-locks --porcelain=v1 --untracked-files=all failed (exit $($status.ExitCode)): $($status.Output -join ' ')" }
 if ($status.Output.Count -gt 0) { $status.Output | ForEach-Object { Write-Host "  $_" } }
 else { Write-Host "  (clean working tree)" -ForegroundColor Gray }
 
 $origin = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('remote', 'get-url', 'origin')
 if ($origin.ExitCode -ne 0 -or $origin.Output.Count -eq 0) {
-    Write-Host "Origin: none configured or unavailable." -ForegroundColor Yellow
-} else {
-    $originUrl = ($origin.Output -join "`n").Trim()
-    $originIdentity = ConvertTo-GitOriginIdentity -RemoteUrl $originUrl
-    if ($null -ne $originIdentity -and $originIdentity.Identity -eq "aaltopg/ADHAM-LAB-11") {
-        Write-Host "Origin (read-only): aaltopg/ADHAM-LAB-11 ($($originIdentity.ConnectionType))" -ForegroundColor Gray
-    } else {
-        Write-Host "Origin (read-only): rejected or unavailable; original value withheld" -ForegroundColor Gray
-    }
+    throw "Final Git inspection failed: origin URL could not be read (exit $($origin.ExitCode)): $($origin.Output -join ' ')"
 }
+$originUrl = ($origin.Output -join "`n").Trim()
+$originIdentity = ConvertTo-GitOriginIdentity -RemoteUrl $originUrl
+if ($null -eq $originIdentity -or $originIdentity.Identity -ne "aaltopg/ADHAM-LAB-11") {
+    throw "Final Git inspection failed: origin identity is invalid or unavailable."
+}
+Write-Host "Origin (read-only): aaltopg/ADHAM-LAB-11 ($($originIdentity.ConnectionType))" -ForegroundColor Gray
 
 $repoTopFinal = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('rev-parse', '--show-toplevel')
-$rootMatchesFinal = $false
-if ($repoTopFinal.ExitCode -eq 0 -and $repoTopFinal.Output.Count -gt 0) {
-    $repoTopFinalNorm = Normalize-ComparablePath -PathValue ($repoTopFinal.Output -join "`n").Trim()
-    $rootMatchesFinal = [string]::Equals($repoTopFinalNorm, $rootNorm, [System.StringComparison]::OrdinalIgnoreCase)
+if ($repoTopFinal.ExitCode -ne 0 -or $repoTopFinal.Output.Count -eq 0) {
+    throw "Final Git inspection failed: repository root could not be resolved (exit $($repoTopFinal.ExitCode)): $($repoTopFinal.Output -join ' ')"
 }
-$branchFinal = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('symbolic-ref', '--short', '-q', 'HEAD')
-$branchFinalName = if ($branchFinal.ExitCode -eq 0 -and $branchFinal.Output.Count -gt 0) { $branchFinal.Output[0].Trim() } else { "<unavailable>" }
+$repoTopFinalNorm = Normalize-ComparablePath -PathValue ($repoTopFinal.Output -join "`n").Trim()
+$rootMatchesFinal = [string]::Equals($repoTopFinalNorm, $rootNorm, [System.StringComparison]::OrdinalIgnoreCase)
+if (-not $rootMatchesFinal) { throw "Final Git inspection failed: repository root does not match the selected workspace." }
 
-$unstagedFinal = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('diff', '--quiet')
-$stagedFinal = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('diff', '--cached', '--quiet')
+$branchFinal = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('symbolic-ref', '--short', '-q', 'HEAD')
+if ($branchFinal.ExitCode -ne 0 -or $branchFinal.Output.Count -eq 0) {
+    throw "Final Git inspection failed: current branch could not be resolved (exit $($branchFinal.ExitCode)): $($branchFinal.Output -join ' ')"
+}
+$branchFinalName = $branchFinal.Output[0].Trim()
+
+$unstagedFinal = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', 'diff', '--quiet')
+$stagedFinal = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', 'diff', '--cached', '--quiet')
 $trackedFinalState = "inspection error"
 if ($unstagedFinal.ExitCode -eq 0 -and $stagedFinal.ExitCode -eq 0) {
     $trackedFinalState = "no tracked staged or unstaged changes"
@@ -1508,7 +1527,7 @@ if ($unstagedFinal.ExitCode -eq 0 -and $stagedFinal.ExitCode -eq 0) {
 }
 if (($unstagedFinal.ExitCode -ne 0 -and $unstagedFinal.ExitCode -ne 1) -or
     ($stagedFinal.ExitCode -ne 0 -and $stagedFinal.ExitCode -ne 1)) {
-    $trackedFinalState = "inspection error"
+    throw "Final Git inspection failed: tracked diff query returned unexpected exit codes (unstaged=$($unstagedFinal.ExitCode), staged=$($stagedFinal.ExitCode))."
 }
 
 $generatedUntracked = New-Object 'System.Collections.Generic.List[string]'
@@ -1516,8 +1535,8 @@ foreach ($statusLine in $status.Output) {
     if ($statusLine -match '^\?\?\s+(.+)$') {
         $untrackedPath = $Matches[1].Trim('"')
         $isGenerated = $false
-        foreach ($target in $plannedTargets) {
-            if ([string]::Equals($untrackedPath, $target, [System.StringComparison]::OrdinalIgnoreCase)) {
+        foreach ($createdFile in $script:createdFiles) {
+            if ([string]::Equals($untrackedPath, $createdFile, [System.StringComparison]::OrdinalIgnoreCase)) {
                 $isGenerated = $true
                 break
             }
@@ -1537,6 +1556,9 @@ if ($generatedUntracked.Count -gt 0) {
     Write-Host "  Untracked generated files: none recorded" -ForegroundColor Gray
 }
 
+if ($trackedFinalState -eq "inspection error") {
+    throw "Final Git inspection was incomplete; PASS is not permitted."
+}
 if ($preflightWarnings.Count -gt 0) { Write-Host "`nFinal Status: WARNING (completed with non-blocking sensitive-file notices)" -ForegroundColor Yellow }
 else { Write-Host "`nFinal Status: PASS" -ForegroundColor Green }
 } catch {
