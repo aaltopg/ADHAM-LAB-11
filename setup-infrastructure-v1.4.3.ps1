@@ -824,6 +824,32 @@ function Scan-WorkspaceSafely {
     }
 }
 
+function Get-TrackedGitState {
+    <#
+    .SYNOPSIS
+        Classifies the production Git diff exit codes; 0 is clean and 1 is changed.
+        Any other exit code is an inspection failure and fails closed.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][int]$UnstagedExitCode,
+        [Parameter(Mandatory = $true)][int]$StagedExitCode
+    )
+
+    if (($UnstagedExitCode -notin @(0, 1)) -or ($StagedExitCode -notin @(0, 1))) {
+        throw "Git inspection error: unexpected diff exit codes (unstaged=$UnstagedExitCode, staged=$StagedExitCode)."
+    }
+    if ($UnstagedExitCode -eq 0 -and $StagedExitCode -eq 0) {
+        return "no tracked staged or unstaged changes"
+    }
+    if ($UnstagedExitCode -eq 1 -and $StagedExitCode -eq 1) {
+        return "both staged and unstaged tracked changes"
+    }
+    if ($UnstagedExitCode -eq 1) {
+        return "unstaged tracked changes"
+    }
+    return "staged tracked changes"
+}
+
 function Invoke-Native {
     <#
     .SYNOPSIS
@@ -1198,14 +1224,9 @@ $script:tempInvocationId = [Guid]::NewGuid().ToString("N")
     $preWriteGit = Get-Command git -CommandType Application -ErrorAction Stop
     $preWriteUnstaged = Invoke-Native -FilePath $preWriteGit.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--quiet')
     $preWriteStaged = Invoke-Native -FilePath $preWriteGit.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--cached', '--quiet')
-    if ($preWriteUnstaged.ExitCode -notin @(0, 1)) {
-        throw "Pre-write Git unstaged-state inspection failed (exit $($preWriteUnstaged.ExitCode)): $($preWriteUnstaged.Output -join ' ')"
-    }
-    if ($preWriteStaged.ExitCode -notin @(0, 1)) {
-        throw "Pre-write Git staged-state inspection failed (exit $($preWriteStaged.ExitCode)): $($preWriteStaged.Output -join ' ')"
-    }
-    if ($preWriteUnstaged.ExitCode -eq 1 -or $preWriteStaged.ExitCode -eq 1) {
-        throw "Pre-write Git safety check found tracked changes after confirmation. No setup writes were started; restore a clean tracked worktree and rerun."
+    $preWriteTrackedState = Get-TrackedGitState -UnstagedExitCode $preWriteUnstaged.ExitCode -StagedExitCode $preWriteStaged.ExitCode
+    if ($preWriteTrackedState -ne "no tracked staged or unstaged changes") {
+        throw "Pre-write Git safety check rejected tracked state '$preWriteTrackedState' after confirmation. No setup writes were started; restore a clean tracked worktree and rerun."
     }
 
     # Revalidate branch identity after confirmation, immediately before any write.
@@ -1534,20 +1555,7 @@ $branchFinalName = $branchFinal.Output[0].Trim()
 
 $unstagedFinal = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--quiet')
 $stagedFinal = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--cached', '--quiet')
-$trackedFinalState = "inspection error"
-if ($unstagedFinal.ExitCode -eq 0 -and $stagedFinal.ExitCode -eq 0) {
-    $trackedFinalState = "no tracked staged or unstaged changes"
-} elseif ($unstagedFinal.ExitCode -eq 1 -and $stagedFinal.ExitCode -eq 1) {
-    $trackedFinalState = "both staged and unstaged tracked changes"
-} elseif ($unstagedFinal.ExitCode -eq 1) {
-    $trackedFinalState = "unstaged tracked changes"
-} elseif ($stagedFinal.ExitCode -eq 1) {
-    $trackedFinalState = "staged tracked changes"
-}
-if (($unstagedFinal.ExitCode -ne 0 -and $unstagedFinal.ExitCode -ne 1) -or
-    ($stagedFinal.ExitCode -ne 0 -and $stagedFinal.ExitCode -ne 1)) {
-    throw "Final Git inspection failed: tracked diff query returned unexpected exit codes (unstaged=$($unstagedFinal.ExitCode), staged=$($stagedFinal.ExitCode))."
-}
+$trackedFinalState = Get-TrackedGitState -UnstagedExitCode $unstagedFinal.ExitCode -StagedExitCode $stagedFinal.ExitCode
 
 $generatedUntracked = New-Object 'System.Collections.Generic.List[string]'
 foreach ($statusLine in $status.Output) {
@@ -1575,9 +1583,6 @@ if ($generatedUntracked.Count -gt 0) {
     Write-Host "  Untracked generated files: none recorded" -ForegroundColor Gray
 }
 
-if ($trackedFinalState -eq "inspection error") {
-    throw "Final Git inspection was incomplete; PASS is not permitted."
-}
 if ($trackedFinalState -ne "no tracked staged or unstaged changes") {
     throw "Final Git inspection found tracked changes ($trackedFinalState); PASS is not permitted."
 }

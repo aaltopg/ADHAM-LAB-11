@@ -109,17 +109,25 @@ jobs:
             throw "Missing fail-closed If/throw control flow: $Description"
           }
 
-          # A dirty tracked worktree (exit 1) must throw before execution.
-          Assert-ThrowingIfCondition '\$preWriteUnstaged\.ExitCode\s+-eq\s+1\s+-or\s+\$preWriteStaged\.ExitCode\s+-eq\s+1' 'pre-write dirty worktree rejection'
-
-          # Unexpected Git diff exit codes must throw; 0 and 1 remain valid.
-          Assert-ThrowingIfCondition '\$preWriteUnstaged\.ExitCode\s+-notin\s+@\(0,\s*1\)' 'pre-write unstaged inspection failure'
-          Assert-ThrowingIfCondition '\$preWriteStaged\.ExitCode\s+-notin\s+@\(0,\s*1\)' 'pre-write staged inspection failure'
-          Assert-ThrowingIfCondition '\$status\.ExitCode\s+-ne\s+0' 'final git status failure'
-          Assert-ThrowingIfCondition '\$trackedFinalState\s+-eq\s+"inspection error"' 'final tracked-state incomplete rejection'
-          if ($scriptText -notmatch '\$trackedFinalState\s+-ne\s+"no tracked staged or unstaged changes"') {
-            throw 'Final tracked-state guard does not reject dirty states.'
+          # Both production paths must call the same top-level helper that the isolated harness executes.
+          $helperDefinitions = @($ast.EndBlock.Statements | Where-Object {
+            $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $_.Name -eq 'Get-TrackedGitState'
+          })
+          if ($helperDefinitions.Count -ne 1) {
+            throw 'Expected exactly one top-level production Get-TrackedGitState helper.'
           }
+          $helperCalls = @($ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Get-TrackedGitState'
+          }, $true))
+          if ($helperCalls.Count -ne 2 -or
+              -not (($helperCalls | Where-Object { $_.Extent.Text -match '\$preWriteUnstaged\.ExitCode' }).Count -eq 1) -or
+              -not (($helperCalls | Where-Object { $_.Extent.Text -match '\$unstagedFinal\.ExitCode' }).Count -eq 1)) {
+            throw 'Pre-write and final production paths must both call the shared Git-state helper.'
+          }
+          Assert-ThrowingIfCondition '\$preWriteTrackedState\s+-ne\s+"no tracked staged or unstaged changes"' 'pre-write shared Git-state rejection'
+          Assert-ThrowingIfCondition '\$trackedFinalState\s+-ne\s+"no tracked staged or unstaged changes"' 'final shared Git-state rejection'
+          Assert-ThrowingIfCondition '\$status\.ExitCode\s+-ne\s+0' 'final git status failure'
           if ($scriptText -notmatch 'Pre-write safety checks failed') {
             throw 'Pre-write fatal reporting path is missing.'
           }
@@ -185,12 +193,17 @@ jobs:
             param($Actual, $Expected, [string]$Message)
             if ($Actual -ne $Expected) { throw "$Message (expected=$Expected actual=$Actual)" }
           }
-          function Get-TrackedVerdict {
-            param([int]$UnstagedExit, [int]$StagedExit)
-            if (($UnstagedExit -notin @(0,1)) -or ($StagedExit -notin @(0,1))) { throw 'Git inspection error: fail closed.' }
-            if ($UnstagedExit -eq 1 -or $StagedExit -eq 1) { throw 'Tracked changes detected: PASS prohibited.' }
-            return 'PASS'
-          }
+          # Extract and execute only the production classification helper; never dot-source or run the setup script.
+          $setupPath = (Resolve-Path -LiteralPath 'setup-infrastructure-v1.4.3.ps1').Path
+          $setupTokens = $null
+          $setupParseErrors = $null
+          $setupAst = [System.Management.Automation.Language.Parser]::ParseFile($setupPath, [ref]$setupTokens, [ref]$setupParseErrors)
+          if ($setupParseErrors.Count -gt 0) { throw 'Cannot extract production Git-state helper from a script with parse errors.' }
+          $productionHelper = @($setupAst.EndBlock.Statements | Where-Object {
+            $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $_.Name -eq 'Get-TrackedGitState'
+          })
+          if ($productionHelper.Count -ne 1) { throw 'Expected exactly one top-level production Git-state helper.' }
+          Invoke-Expression $productionHelper[0].Extent.Text
           try {
             $repo = Join-Path $root 'main'
             New-Item -ItemType Directory -Path $repo | Out-Null
@@ -224,19 +237,20 @@ jobs:
             $cleanS = Invoke-TestGit $repo @('-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--cached','--quiet')
             Assert-Equal $cleanU.ExitCode 0 'Clean unstaged snapshot'
             Assert-Equal $cleanS.ExitCode 0 'Clean staged snapshot'
-            Assert-Equal (Get-TrackedVerdict $cleanU.ExitCode $cleanS.ExitCode) 'PASS' 'Clean verdict'
+            Assert-Equal (Get-TrackedGitState -UnstagedExitCode $cleanU.ExitCode -StagedExitCode $cleanS.ExitCode) 'no tracked staged or unstaged changes' 'Production clean verdict'
             Assert-Equal (Get-FileHash -LiteralPath $indexPath -Algorithm SHA256).Hash $indexBefore 'Index changed during snapshot'
 
             Set-Content -LiteralPath (Join-Path $repo 'tracked.txt') -Value 'unstaged' -NoNewline
             $dirtyU = Invoke-TestGit $repo @('-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--quiet')
             Assert-Equal $dirtyU.ExitCode 1 'Unstaged tracked change'
-            try { Get-TrackedVerdict $dirtyU.ExitCode 0 | Out-Null; throw 'Unstaged state incorrectly passed.' } catch { if ($_.Exception.Message -notmatch 'PASS prohibited') { throw } }
+            Assert-Equal (Get-TrackedGitState -UnstagedExitCode $dirtyU.ExitCode -StagedExitCode 0) 'unstaged tracked changes' 'Production unstaged verdict'
+            Assert-Equal (Get-TrackedGitState -UnstagedExitCode 1 -StagedExitCode 1) 'both staged and unstaged tracked changes' 'Production combined verdict'
 
             Set-Content -LiteralPath (Join-Path $repo 'tracked.txt') -Value 'staged' -NoNewline
             Invoke-TestGit $repo @('add','tracked.txt') | Out-Null
             $dirtyS = Invoke-TestGit $repo @('-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--cached','--quiet')
             Assert-Equal $dirtyS.ExitCode 1 'Staged tracked change'
-            try { Get-TrackedVerdict 0 $dirtyS.ExitCode | Out-Null; throw 'Staged state incorrectly passed.' } catch { if ($_.Exception.Message -notmatch 'PASS prohibited') { throw } }
+            Assert-Equal (Get-TrackedGitState -UnstagedExitCode 0 -StagedExitCode $dirtyS.ExitCode) 'staged tracked changes' 'Production staged verdict'
 
             $subSource = Join-Path $root 'sub-source'
             New-Item -ItemType Directory -Path $subSource | Out-Null
@@ -259,7 +273,7 @@ jobs:
             $subDirty = Invoke-TestGit $super @('-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--quiet')
             Assert-Equal $subDirty.ExitCode 1 'Dirty submodule hidden by local ignoreSubmodules config'
 
-            try { Get-TrackedVerdict 2 0 | Out-Null; throw 'Unexpected exit code incorrectly passed.' } catch { if ($_.Exception.Message -notmatch 'Git inspection error') { throw } }
+            try { Get-TrackedGitState -UnstagedExitCode 2 -StagedExitCode 0 | Out-Null; throw 'Unexpected exit code incorrectly passed.' } catch { if ($_.Exception.Message -notmatch 'Git inspection error') { throw } }
           } finally {
             Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
           }
