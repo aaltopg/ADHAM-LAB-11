@@ -9,7 +9,7 @@ export function createGameConfig(parent: HTMLElement): Phaser.Types.Core.GameCon
     height: 540,
     backgroundColor: "#0c1025",
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    physics: { default: "arcade", arcade: { gravity: { y: 900 }, debug: false } },
+    physics: { default: "arcade", arcade: { gravity: { x: 0, y: 900 }, debug: false } },
     render: { antialias: true, pixelArt: false, roundPixels: true },
     scene: [AdhamScene],
   };

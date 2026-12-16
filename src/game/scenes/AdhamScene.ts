@@ -24,7 +24,7 @@ export class AdhamScene extends Phaser.Scene {
       this.add.circle(Phaser.Math.Between(0, width), Phaser.Math.Between(20, 350), Phaser.Math.FloatBetween(1, 2.2), 0x7c8dff, 0.45);
     }
 
-    const pixel = this.make.graphics({ x: 0, y: 0, add: false });
+    const pixel = this.make.graphics({ x: 0, y: 0 });
     pixel.fillStyle(0xffffff).fillRect(0, 0, 4, 4);
     pixel.generateTexture("adham-solid", 4, 4);
     pixel.destroy();
@@ -79,13 +79,20 @@ export class AdhamScene extends Phaser.Scene {
     this.game.events.emit("adham-scene-ready", this);
   }
 
-  setTouchInput(direction: keyof TouchState, pressed: boolean) { this.touch[direction] = pressed; }
+  setTouchInput(direction: keyof TouchState, pressed: boolean) {
+    if (direction === "jump") {
+      if (pressed && !this.touch.jump) this.touch.jump = true;
+      return;
+    }
+    this.touch[direction] = pressed;
+  }
 
   update() {
     if (!this.player?.body || this.completed) return;
     const left = this.cursors.left?.isDown || this.touch.left;
     const right = this.cursors.right?.isDown || this.touch.right;
     const jump = Phaser.Input.Keyboard.JustDown(this.cursors.up!) || Phaser.Input.Keyboard.JustDown(this.spaceKey) || this.touch.jump;
+    this.touch.jump = false;
     const body = this.player.body as Phaser.Physics.Arcade.Body;
     if (left) body.setVelocityX(-230);
     else if (right) body.setVelocityX(230);
