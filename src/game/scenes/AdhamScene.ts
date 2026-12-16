@@ -17,23 +17,29 @@ export class AdhamScene extends Phaser.Scene {
 
   create() {
     const { width, height } = this.scale;
-    const graphics = this.add.graphics();
-    graphics.fillGradientStyle(0x111a3b, 0x111a3b, 0x080b19, 0x080b19, 1);
-    graphics.fillRect(0, 0, width, height);
+    const background = this.add.graphics();
+    background.fillGradientStyle(0x111a3b, 0x111a3b, 0x080b19, 0x080b19, 1);
+    background.fillRect(0, 0, width, height);
     for (let i = 0; i < 48; i++) {
       this.add.circle(Phaser.Math.Between(0, width), Phaser.Math.Between(20, 350), Phaser.Math.FloatBetween(1, 2.2), 0x7c8dff, 0.45);
     }
+
+    const pixel = this.make.graphics({ x: 0, y: 0, add: false });
+    pixel.fillStyle(0xffffff).fillRect(0, 0, 4, 4);
+    pixel.generateTexture("adham-solid", 4, 4);
+    pixel.destroy();
+
     this.add.rectangle(width / 2, 504, width, 72, 0x151d3c).setStrokeStyle(2, 0x334477);
     this.physics.world.setBounds(0, 0, width, height);
-    const ground = this.physics.add.staticImage(width / 2, 475, "__WHITE").setVisible(false);
+    const ground = this.physics.add.staticImage(width / 2, 475, "adham-solid").setVisible(false);
     ground.setDisplaySize(width, 70).refreshBody();
 
-    this.player = this.physics.add.sprite(90, 400, "__WHITE");
+    this.player = this.physics.add.sprite(90, 400, "adham-solid");
     this.player.setDisplaySize(34, 48).setTint(0x5ee7ff).setCollideWorldBounds(true).setBounce(0.02);
     this.player.body?.setSize(28, 44);
     this.physics.add.collider(this.player, ground);
 
-    const platform = this.physics.add.staticImage(475, 360, "__WHITE").setVisible(false);
+    const platform = this.physics.add.staticImage(475, 360, "adham-solid").setVisible(false);
     platform.setDisplaySize(180, 18).refreshBody();
     this.add.rectangle(475, 360, 180, 18, 0x344b80).setStrokeStyle(2, 0x5ee7ff);
     this.physics.add.collider(this.player, platform);

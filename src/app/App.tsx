@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Phaser from "phaser";
 import { createGameConfig } from "../game/config";
+import { updateBestShards } from "../game/rules";
 import type { AdhamScene } from "../game/scenes/AdhamScene";
 import { loadProgress, saveProgress } from "../storage/progress";
 
@@ -24,7 +25,7 @@ export default function App() {
       scene.events.on("score", (score: number) => {
         setShards(score);
         setProgress((previous) => {
-          const next = { ...previous, bestShards: Math.max(previous.bestShards, score) };
+          const next = { ...previous, bestShards: updateBestShards(previous.bestShards, score) };
           void saveProgress(next);
           return next;
         });
