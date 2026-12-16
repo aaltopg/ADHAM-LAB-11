@@ -167,8 +167,15 @@ jobs:
           New-Item -ItemType Directory -Path $root | Out-Null
           function Invoke-TestGit {
             param([string]$Repo, [string[]]$GitArgs)
-            $output = @(& git -C $Repo @GitArgs 2>$null)
-            return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
+            $previousPreference = $ErrorActionPreference
+            try {
+              $ErrorActionPreference = 'Continue'
+              $output = @(& git -C $Repo @GitArgs 2>&1)
+              $exitCode = $LASTEXITCODE
+            } finally {
+              $ErrorActionPreference = $previousPreference
+            }
+            return [pscustomobject]@{ ExitCode = $exitCode; Output = $output }
           }
           function Assert-Equal {
             param($Actual, $Expected, [string]$Message)
