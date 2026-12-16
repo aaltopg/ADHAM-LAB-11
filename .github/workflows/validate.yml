@@ -64,6 +64,27 @@ jobs:
 
           Write-Output 'PASS: UTF-8 BOM, signature decoding, and PowerShell 5.1 syntax. Script was not executed.'
 
+      - name: Assert Git safety guards are present (static only)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $scriptText = [System.IO.File]::ReadAllText((Resolve-Path -LiteralPath 'setup-infrastructure-v1.4.3.ps1').Path)
+          $requiredFragments = @(
+            "Pre-write Git safety check found tracked changes",
+            "'-c', 'diff.autoRefreshIndex=false', 'diff', '--quiet'",
+            "'-c', 'diff.autoRefreshIndex=false', 'diff', '--cached', '--quiet'",
+            "'--no-optional-locks', '--porcelain=v1', '--untracked-files=all'",
+            'foreach ($createdFile in $script:createdFiles)',
+            'Final Git inspection failed:',
+            'Final Git inspection was incomplete; PASS is not permitted.'
+          )
+          foreach ($fragment in $requiredFragments) {
+            if (-not $scriptText.Contains($fragment)) {
+              throw "Missing required static Git safety guard: $fragment"
+            }
+          }
+          Write-Output 'PASS: all required Git safety guards are present. Script was not executed.'
+
   powershell-syntax:
     name: PowerShell syntax check
     runs-on: ubuntu-latest
