@@ -120,10 +120,16 @@ jobs:
             param($node)
             $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Get-TrackedGitState'
           }, $true))
-          if ($helperCalls.Count -ne 2 -or
-              -not (($helperCalls | Where-Object { $_.Extent.Text -match '\$preWriteUnstaged\.ExitCode' }).Count -eq 1) -or
-              -not (($helperCalls | Where-Object { $_.Extent.Text -match '\$unstagedFinal\.ExitCode' }).Count -eq 1)) {
-            throw 'Pre-write and final production paths must both call the shared Git-state helper.'
+          $preWriteHelperCalls = @($helperCalls | Where-Object {
+            $_.Extent.Text -match '-UnstagedExitCode\s+\$preWriteUnstaged\.ExitCode' -and
+            $_.Extent.Text -match '-StagedExitCode\s+\$preWriteStaged\.ExitCode'
+          })
+          $finalHelperCalls = @($helperCalls | Where-Object {
+            $_.Extent.Text -match '-UnstagedExitCode\s+\$unstagedFinal\.ExitCode' -and
+            $_.Extent.Text -match '-StagedExitCode\s+\$stagedFinal\.ExitCode'
+          })
+          if ($helperCalls.Count -ne 2 -or $preWriteHelperCalls.Count -ne 1 -or $finalHelperCalls.Count -ne 1) {
+            throw 'Pre-write and final production paths must pass their matching unstaged and staged exit codes to the shared helper.'
           }
           Assert-ThrowingIfCondition '\$preWriteTrackedState\s+-ne\s+"no tracked staged or unstaged changes"' 'pre-write shared Git-state rejection'
           Assert-ThrowingIfCondition '\$trackedFinalState\s+-ne\s+"no tracked staged or unstaged changes"' 'final shared Git-state rejection'
@@ -142,18 +148,25 @@ jobs:
             throw 'Pre-write Git guard is not positioned before the safe-write directory creation path.'
           }
 
-          # All source-level diff commands must disable index refresh; final status
-          # must use no optional locks and porcelain v1 with all untracked files.
+          # All six production diff calls must prevent optional index writes and
+          # override both global and per-submodule ignore settings.
           $diffCommands = [regex]::Matches($scriptText, '(?m)Invoke-Native[^\r\n]*-ArgumentList\s+@\((?<args>[^\r\n]*''diff''[^\r\n]*)\)')
-          if ($diffCommands.Count -lt 4) {
-            throw 'Expected all four Git diff inspection calls to be present.'
+          if ($diffCommands.Count -ne 6) {
+            throw "Expected exactly six production Git diff inspection calls; found $($diffCommands.Count)."
           }
           foreach ($match in $diffCommands) {
-            if ($match.Groups['args'].Value -notmatch '''-c'',\s*''diff\.autoRefreshIndex=false''') {
+            $args = $match.Groups['args'].Value
+            if ($args -notmatch '''--no-optional-locks''') {
+              throw 'A Git diff inspection call does not disable optional locks.'
+            }
+            if ($args -notmatch '''--ignore-submodules=none''') {
+              throw 'A Git diff inspection call does not override per-submodule ignore settings.'
+            }
+            if ($args -notmatch '''-c'',\s*''diff\.autoRefreshIndex=false''') {
               throw 'A Git diff inspection call does not disable diff.autoRefreshIndex.'
             }
-            if ($match.Groups['args'].Value -notmatch '''-c'',\s*''diff\.ignoreSubmodules=none''') {
-              throw 'A Git diff inspection call does not force submodule inspection.'
+            if ($args -notmatch '''-c'',\s*''diff\.ignoreSubmodules=none''') {
+              throw 'A Git diff inspection call does not force global submodule inspection.'
             }
           }
 
@@ -233,22 +246,22 @@ jobs:
             Assert-Equal $branchRejected $true 'Pre-write branch identity guard must reject switched branch'
             Invoke-TestGit $repo @('switch','-q','main') | Out-Null
 
-            $cleanU = Invoke-TestGit $repo @('-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--quiet')
-            $cleanS = Invoke-TestGit $repo @('-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--cached','--quiet')
+            $cleanU = Invoke-TestGit $repo @('--no-optional-locks','--ignore-submodules=none','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--quiet')
+            $cleanS = Invoke-TestGit $repo @('--no-optional-locks','--ignore-submodules=none','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--cached','--quiet')
             Assert-Equal $cleanU.ExitCode 0 'Clean unstaged snapshot'
             Assert-Equal $cleanS.ExitCode 0 'Clean staged snapshot'
             Assert-Equal (Get-TrackedGitState -UnstagedExitCode $cleanU.ExitCode -StagedExitCode $cleanS.ExitCode) 'no tracked staged or unstaged changes' 'Production clean verdict'
             Assert-Equal (Get-FileHash -LiteralPath $indexPath -Algorithm SHA256).Hash $indexBefore 'Index changed during snapshot'
 
             Set-Content -LiteralPath (Join-Path $repo 'tracked.txt') -Value 'unstaged' -NoNewline
-            $dirtyU = Invoke-TestGit $repo @('-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--quiet')
+            $dirtyU = Invoke-TestGit $repo @('--no-optional-locks','--ignore-submodules=none','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--quiet')
             Assert-Equal $dirtyU.ExitCode 1 'Unstaged tracked change'
             Assert-Equal (Get-TrackedGitState -UnstagedExitCode $dirtyU.ExitCode -StagedExitCode 0) 'unstaged tracked changes' 'Production unstaged verdict'
             Assert-Equal (Get-TrackedGitState -UnstagedExitCode 1 -StagedExitCode 1) 'both staged and unstaged tracked changes' 'Production combined verdict'
 
             Set-Content -LiteralPath (Join-Path $repo 'tracked.txt') -Value 'staged' -NoNewline
             Invoke-TestGit $repo @('add','tracked.txt') | Out-Null
-            $dirtyS = Invoke-TestGit $repo @('-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--cached','--quiet')
+            $dirtyS = Invoke-TestGit $repo @('--no-optional-locks','--ignore-submodules=none','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--cached','--quiet')
             Assert-Equal $dirtyS.ExitCode 1 'Staged tracked change'
             Assert-Equal (Get-TrackedGitState -UnstagedExitCode 0 -StagedExitCode $dirtyS.ExitCode) 'staged tracked changes' 'Production staged verdict'
 
@@ -269,8 +282,9 @@ jobs:
             Assert-Equal $subAdd.ExitCode 0 'Local submodule setup'
             Invoke-TestGit $super @('commit','-q','-m','add submodule') | Out-Null
             Invoke-TestGit $super @('config','diff.ignoreSubmodules','all') | Out-Null
+            Invoke-TestGit $super @('config','submodule.deps/sub.ignore','all') | Out-Null
             Set-Content -LiteralPath (Join-Path $super 'deps/sub/inside.txt') -Value 'dirty' -NoNewline
-            $subDirty = Invoke-TestGit $super @('-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--quiet')
+            $subDirty = Invoke-TestGit $super @('--no-optional-locks','--ignore-submodules=none','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--quiet')
             Assert-Equal $subDirty.ExitCode 1 'Dirty submodule hidden by local ignoreSubmodules config'
 
             try { Get-TrackedGitState -UnstagedExitCode 2 -StagedExitCode 0 | Out-Null; throw 'Unexpected exit code incorrectly passed.' } catch { if ($_.Exception.Message -notmatch 'Git inspection error') { throw } }
