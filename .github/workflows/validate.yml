@@ -149,7 +149,7 @@ jobs:
             }
           }
 
-          if ($scriptText -notmatch "Invoke-Native\s+-FilePath \$gitCommand\.Path\s+-ArgumentList \@\('--no-optional-locks',\s*'status',\s*'--porcelain=v1',\s*'--untracked-files=all'\)") {
+          if ($scriptText -notmatch 'Invoke-Native\s+-FilePath\s+\$gitCommand\.Path\s+-ArgumentList\s+@\(''--no-optional-locks'',\s*''status'',\s*''--porcelain=v1'',\s*''--untracked-files=all''\)') {
             throw 'Final Git status must pass --no-optional-locks before the status subcommand.'
           }
           Assert-ThrowingIfCondition '\$preWriteBranch\.ExitCode\s+-ne\s+0\s+-or\s+\$preWriteBranch\.Output\.Count\s+-eq\s+0' 'pre-write branch inspection failure'
