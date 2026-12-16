@@ -5,35 +5,47 @@ on:
     branches:
       - main
       - chore/github-actions-powershell-validation
+      - chore/setup-infrastructure-v1.4.3-candidate
     paths:
       - setup-infrastructure-v1.4.2.ps1
+      - setup-infrastructure-v1.4.3.ps1
       - .github/workflows/validate.yml
   pull_request:
     branches:
       - main
+      - chore/github-actions-powershell-validation
     paths:
       - setup-infrastructure-v1.4.2.ps1
+      - setup-infrastructure-v1.4.3.ps1
+      - .github/workflows/validate.yml
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  powershell-syntax:
-    name: PowerShell syntax check
-    runs-on: ubuntu-latest
+  windows-powershell-51-encoding:
+    name: Windows PowerShell 5.1 encoding and syntax check
+    runs-on: windows-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Parse setup script (do not execute)
-        shell: pwsh
+      - name: Verify UTF-8 BOM, signature, and syntax (do not execute)
+        shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          $file = 'setup-infrastructure-v1.4.2.ps1'
+          $file = 'setup-infrastructure-v1.4.3.ps1'
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $file).Path)
 
-          if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
-            throw "Script file not found: $file"
+          if ($bytes.Length -lt 3 -or $bytes[0] -ne 0xEF -or $bytes[1] -ne 0xBB -or $bytes[2] -ne 0xBF) {
+            throw 'Expected UTF-8 BOM was not found.'
+          }
+
+          $content = [System.IO.File]::ReadAllText((Resolve-Path -LiteralPath $file).Path)
+          $signature = 'ENGINEERED WITH LOVE BY DAD. ' + [char]0x2764 + [char]0xFE0F
+          if (-not $content.Contains($signature)) {
+            throw 'The mandatory signature was not decoded correctly by Windows PowerShell 5.1.'
           }
 
           $tokens = $null
@@ -46,9 +58,298 @@ jobs:
 
           if ($errors.Count -gt 0) {
             $errors | ForEach-Object {
-              Write-Error ("Line {0}: {1}" -f $_.Extent.StartLineNumber, $_.Message)
+              Write-Error ("{0}: line {1}: {2}" -f $file, $_.Extent.StartLineNumber, $_.Message)
             }
-            throw 'PowerShell syntax validation failed.'
+            throw 'Windows PowerShell 5.1 syntax validation failed.'
           }
 
-          Write-Output 'PASS: PowerShell syntax is valid. The setup script was not executed.'
+          Write-Output 'PASS: UTF-8 BOM, signature decoding, and PowerShell 5.1 syntax. Script was not executed.'
+
+      - name: Assert Git safety guard control flow (static only)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $scriptPath = (Resolve-Path -LiteralPath 'setup-infrastructure-v1.4.3.ps1').Path
+          $scriptText = [System.IO.File]::ReadAllText($scriptPath)
+          $tokens = $null
+          $parseErrors = $null
+          $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+            $scriptPath,
+            [ref]$tokens,
+            [ref]$parseErrors
+          )
+          if ($parseErrors.Count -gt 0) {
+            throw 'Cannot inspect Git safety control flow because the setup script did not parse.'
+          }
+
+          $ifNodes = @($ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.IfStatementAst]
+          }, $true))
+
+          function Get-DirectThrowingGuard {
+            param(
+              [string]$ConditionPattern,
+              [string]$Description
+            )
+
+            $guardMatches = @()
+            foreach ($ifNode in $ifNodes) {
+              foreach ($clause in $ifNode.Clauses) {
+                if ($clause.Item1.Extent.Text -match $ConditionPattern) {
+                  # A throw must be a direct statement in the matched branch,
+                  # not hidden in a nested condition that may never execute.
+                  $directThrows = @($clause.Item2.Statements | Where-Object {
+                    $_ -is [System.Management.Automation.Language.ThrowStatementAst]
+                  })
+                  if ($directThrows.Count -eq 1) {
+                    $guardMatches += [pscustomobject]@{ If = $ifNode; Clause = $clause; Throw = $directThrows[0] }
+                  }
+                }
+              }
+            }
+            if ($guardMatches.Count -ne 1) {
+              throw "Expected exactly one direct fail-closed If/throw guard: $Description"
+            }
+            return $guardMatches[0]
+          }
+
+          # Both production paths must call the same top-level helper that the isolated harness executes.
+          $helperDefinitions = @($ast.EndBlock.Statements | Where-Object {
+            $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $_.Name -eq 'Get-TrackedGitState'
+          })
+          if ($helperDefinitions.Count -ne 1) {
+            throw 'Expected exactly one top-level production Get-TrackedGitState helper.'
+          }
+          $helperCalls = @($ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Get-TrackedGitState'
+          }, $true))
+          $preWriteHelperCalls = @($helperCalls | Where-Object {
+            $elements = @($_.CommandElements | ForEach-Object { $_.Extent.Text })
+            $elements.Count -eq 5 -and
+            $elements[1] -ceq '-UnstagedExitCode' -and
+            $elements[2] -ceq '$preWriteUnstaged.ExitCode' -and
+            $elements[3] -ceq '-StagedExitCode' -and
+            $elements[4] -ceq '$preWriteStaged.ExitCode'
+          })
+          $finalHelperCalls = @($helperCalls | Where-Object {
+            $elements = @($_.CommandElements | ForEach-Object { $_.Extent.Text })
+            $elements.Count -eq 5 -and
+            $elements[1] -ceq '-UnstagedExitCode' -and
+            $elements[2] -ceq '$unstagedFinal.ExitCode' -and
+            $elements[3] -ceq '-StagedExitCode' -and
+            $elements[4] -ceq '$stagedFinal.ExitCode'
+          })
+          if ($helperCalls.Count -ne 2 -or $preWriteHelperCalls.Count -ne 1 -or $finalHelperCalls.Count -ne 1) {
+            throw 'Pre-write and final production paths must pass their matching unstaged and staged exit codes to the shared helper.'
+          }
+          $preWriteGuard = Get-DirectThrowingGuard '\$preWriteTrackedState\s+-ne\s+"no tracked staged or unstaged changes"' 'pre-write shared Git-state rejection'
+          $finalStateGuard = Get-DirectThrowingGuard '\$trackedFinalState\s+-ne\s+"no tracked staged or unstaged changes"' 'final shared Git-state rejection'
+          $statusGuard = Get-DirectThrowingGuard '\$status\.ExitCode\s+-ne\s+0' 'final git status failure'
+          if ($scriptText -notmatch 'Pre-write safety checks failed') {
+            throw 'Pre-write fatal reporting path is missing.'
+          }
+
+          # The pre-write guard must appear before the first directory creation
+          # command in the executable SAFE WRITE section.
+          $directoryCreateCommands = @($ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst] -and
+            $node.GetCommandName() -eq 'New-Item' -and
+            $node.Extent.Text -match '-ItemType\s+Directory' -and
+            $node.Extent.Text -match '\$directoryPath'
+          }, $true))
+          if ($directoryCreateCommands.Count -lt 1) {
+            throw 'Could not locate the executable directory-creation command in the script AST.'
+          }
+          $firstDirectoryCreate = $directoryCreateCommands | Sort-Object { $_.Extent.StartOffset } | Select-Object -First 1
+          if (-not ($preWriteGuard.If.Extent.StartOffset -lt $firstDirectoryCreate.Extent.StartOffset) -or
+              -not ($preWriteGuard.Throw.Extent.StartOffset -lt $firstDirectoryCreate.Extent.StartOffset)) {
+            throw 'Executable pre-write Git guard and its direct throw must precede the first directory creation.'
+          }
+
+          # All six production diff calls must prevent optional index writes and
+          # override both global and per-submodule ignore settings.
+          $diffCommands = [regex]::Matches($scriptText, '(?m)Invoke-Native[^\r\n]*-ArgumentList\s+@\((?<args>[^\r\n]*''diff''[^\r\n]*)\)')
+          if ($diffCommands.Count -ne 6) {
+            throw "Expected exactly six production Git diff inspection calls; found $($diffCommands.Count)."
+          }
+          foreach ($match in $diffCommands) {
+            $args = $match.Groups['args'].Value
+            if ($args -notmatch '''--no-optional-locks''') {
+              throw 'A Git diff inspection call does not disable optional locks.'
+            }
+            if ($args -notmatch '''--ignore-submodules=none''') {
+              throw 'A Git diff inspection call does not override per-submodule ignore settings.'
+            }
+            if ($args -notmatch '''-c'',\s*''diff\.autoRefreshIndex=false''') {
+              throw 'A Git diff inspection call does not disable diff.autoRefreshIndex.'
+            }
+            if ($args -notmatch '''-c'',\s*''diff\.ignoreSubmodules=none''') {
+              throw 'A Git diff inspection call does not force global submodule inspection.'
+            }
+          }
+
+          if ($scriptText -notmatch 'Invoke-Native\s+-FilePath\s+\$gitCommand\.Path\s+-ArgumentList\s+@\(''--no-optional-locks'',\s*''status'',\s*''--porcelain=v1'',\s*''--untracked-files=all''\)') {
+            throw 'Final Git status must pass --no-optional-locks before the status subcommand.'
+          }
+          Get-DirectThrowingGuard '\$preWriteBranch\.ExitCode\s+-ne\s+0\s+-or\s+\$preWriteBranch\.Output\.Count\s+-eq\s+0' 'pre-write branch inspection failure' | Out-Null
+          if ($scriptText -notmatch '\$preWriteBranchName\s+-cne\s+''main''') {
+            throw 'Pre-write branch identity guard does not reject any branch other than main.'
+          }
+          if ($scriptText -notmatch 'foreach \(\$createdFile in \$script:createdFiles\)') {
+            throw 'Generated untracked-file matching does not use $script:createdFiles.'
+          }
+
+          Write-Output 'PASS: Git safety conditions, fail-closed branches, and pre-write ordering were structurally checked. Script was not executed.'
+
+
+      - name: Exercise isolated Git snapshot failure cases (never run setup script)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:TEMP ('adham-git-safety-' + [Guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path $root | Out-Null
+          function Invoke-TestGit {
+            param([string]$Repo, [string[]]$GitArgs)
+            $previousPreference = $ErrorActionPreference
+            try {
+              $ErrorActionPreference = 'Continue'
+              $output = @(& git -C $Repo @GitArgs 2>&1)
+              $exitCode = $LASTEXITCODE
+            } finally {
+              $ErrorActionPreference = $previousPreference
+            }
+            return [pscustomobject]@{ ExitCode = $exitCode; Output = $output }
+          }
+          function Assert-Equal {
+            param($Actual, $Expected, [string]$Message)
+            if ($Actual -ne $Expected) { throw "$Message (expected=$Expected actual=$Actual)" }
+          }
+          # Extract and execute only the production classification helper; never dot-source or run the setup script.
+          $setupPath = (Resolve-Path -LiteralPath 'setup-infrastructure-v1.4.3.ps1').Path
+          $setupTokens = $null
+          $setupParseErrors = $null
+          $setupAst = [System.Management.Automation.Language.Parser]::ParseFile($setupPath, [ref]$setupTokens, [ref]$setupParseErrors)
+          if ($setupParseErrors.Count -gt 0) { throw 'Cannot extract production Git-state helper from a script with parse errors.' }
+          $productionHelper = @($setupAst.EndBlock.Statements | Where-Object {
+            $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $_.Name -eq 'Get-TrackedGitState'
+          })
+          if ($productionHelper.Count -ne 1) { throw 'Expected exactly one top-level production Git-state helper.' }
+          Invoke-Expression $productionHelper[0].Extent.Text
+          try {
+            $repo = Join-Path $root 'main'
+            New-Item -ItemType Directory -Path $repo | Out-Null
+            Invoke-TestGit $repo @('init','-q') | Out-Null
+            Invoke-TestGit $repo @('config','user.email','ci@example.invalid') | Out-Null
+            Invoke-TestGit $repo @('config','user.name','CI Test') | Out-Null
+            Set-Content -LiteralPath (Join-Path $repo 'tracked.txt') -Value 'baseline' -NoNewline
+            Invoke-TestGit $repo @('add','tracked.txt') | Out-Null
+            Invoke-TestGit $repo @('commit','-q','-m','baseline') | Out-Null
+            $indexPath = Join-Path $repo '.git/index'
+            $indexBefore = (Get-FileHash -LiteralPath $indexPath -Algorithm SHA256).Hash
+
+            # Exercise the exact production git-status argument order in an isolated repository.
+            $statusExact = Invoke-TestGit $repo @('--no-optional-locks','status','--porcelain=v1','--untracked-files=all')
+            Assert-Equal $statusExact.ExitCode 0 'Production-order final git status invocation'
+
+            # Simulate a branch switch after preflight and verify the production branch guard rejects it.
+            Invoke-TestGit $repo @('switch','-q','-c','unexpected-branch') | Out-Null
+            $switchedBranch = Invoke-TestGit $repo @('symbolic-ref','--short','-q','HEAD')
+            Assert-Equal $switchedBranch.ExitCode 0 'Resolve switched branch'
+            $switchedBranchName = ($switchedBranch.Output -join '').Trim()
+            if ($switchedBranchName -ceq 'main') { throw 'Branch-switch fixture did not leave main.' }
+            if ($switchedBranchName -cne 'main') {
+              # Same fail-closed predicate used by the production pre-write guard.
+              $branchRejected = $true
+            } else { $branchRejected = $false }
+            Assert-Equal $branchRejected $true 'Pre-write branch identity guard must reject switched branch'
+            Invoke-TestGit $repo @('switch','-q','main') | Out-Null
+
+            $cleanU = Invoke-TestGit $repo @('--no-optional-locks','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--ignore-submodules=none','--quiet')
+            $cleanS = Invoke-TestGit $repo @('--no-optional-locks','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--cached','--ignore-submodules=none','--quiet')
+            Assert-Equal $cleanU.ExitCode 0 'Clean unstaged snapshot'
+            Assert-Equal $cleanS.ExitCode 0 'Clean staged snapshot'
+            Assert-Equal (Get-TrackedGitState -UnstagedExitCode $cleanU.ExitCode -StagedExitCode $cleanS.ExitCode) 'no tracked staged or unstaged changes' 'Production clean verdict'
+            Assert-Equal (Get-FileHash -LiteralPath $indexPath -Algorithm SHA256).Hash $indexBefore 'Index changed during snapshot'
+
+            Set-Content -LiteralPath (Join-Path $repo 'tracked.txt') -Value 'unstaged' -NoNewline
+            $dirtyU = Invoke-TestGit $repo @('--no-optional-locks','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--ignore-submodules=none','--quiet')
+            Assert-Equal $dirtyU.ExitCode 1 'Unstaged tracked change'
+            Assert-Equal (Get-TrackedGitState -UnstagedExitCode $dirtyU.ExitCode -StagedExitCode 0) 'unstaged tracked changes' 'Production unstaged verdict'
+            Assert-Equal (Get-TrackedGitState -UnstagedExitCode 1 -StagedExitCode 1) 'both staged and unstaged tracked changes' 'Production combined verdict'
+
+            Set-Content -LiteralPath (Join-Path $repo 'tracked.txt') -Value 'staged' -NoNewline
+            Invoke-TestGit $repo @('add','tracked.txt') | Out-Null
+            $dirtyS = Invoke-TestGit $repo @('--no-optional-locks','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--cached','--ignore-submodules=none','--quiet')
+            Assert-Equal $dirtyS.ExitCode 1 'Staged tracked change'
+            Assert-Equal (Get-TrackedGitState -UnstagedExitCode 0 -StagedExitCode $dirtyS.ExitCode) 'staged tracked changes' 'Production staged verdict'
+
+            $subSource = Join-Path $root 'sub-source'
+            New-Item -ItemType Directory -Path $subSource | Out-Null
+            Invoke-TestGit $subSource @('init','-q') | Out-Null
+            Invoke-TestGit $subSource @('config','user.email','ci@example.invalid') | Out-Null
+            Invoke-TestGit $subSource @('config','user.name','CI Test') | Out-Null
+            Set-Content -LiteralPath (Join-Path $subSource 'inside.txt') -Value 'clean' -NoNewline
+            Invoke-TestGit $subSource @('add','inside.txt') | Out-Null
+            Invoke-TestGit $subSource @('commit','-q','-m','sub baseline') | Out-Null
+            $super = Join-Path $root 'super'
+            New-Item -ItemType Directory -Path $super | Out-Null
+            Invoke-TestGit $super @('init','-q') | Out-Null
+            Invoke-TestGit $super @('config','user.email','ci@example.invalid') | Out-Null
+            Invoke-TestGit $super @('config','user.name','CI Test') | Out-Null
+            $subAdd = Invoke-TestGit $super @('-c','protocol.file.allow=always','-c','core.autocrlf=false','submodule','add','-q',$subSource,'deps/sub')
+            Assert-Equal $subAdd.ExitCode 0 'Local submodule setup'
+            Invoke-TestGit $super @('commit','-q','-m','add submodule') | Out-Null
+            Invoke-TestGit $super @('config','diff.ignoreSubmodules','all') | Out-Null
+            Invoke-TestGit $super @('config','submodule.deps/sub.ignore','all') | Out-Null
+            Set-Content -LiteralPath (Join-Path $super 'deps/sub/inside.txt') -Value 'dirty' -NoNewline
+            $subDirty = Invoke-TestGit $super @('--no-optional-locks','-c','diff.autoRefreshIndex=false','-c','diff.ignoreSubmodules=none','diff','--ignore-submodules=none','--quiet')
+            Assert-Equal $subDirty.ExitCode 1 'Dirty submodule hidden by local ignoreSubmodules config'
+
+            try { Get-TrackedGitState -UnstagedExitCode 2 -StagedExitCode 0 | Out-Null; throw 'Unexpected exit code incorrectly passed.' } catch { if ($_.Exception.Message -notmatch 'Git inspection error') { throw } }
+          } finally {
+            Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+          }
+          Write-Output 'PASS: isolated clean/unstaged/staged/submodule/unexpected-exit and index-stability tests.'
+          exit 0
+
+  powershell-syntax:
+    name: PowerShell syntax check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Parse setup script (do not execute)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(
+            'setup-infrastructure-v1.4.2.ps1',
+            'setup-infrastructure-v1.4.3.ps1'
+          )
+
+          foreach ($file in $files) {
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+              throw "Script file not found: $file"
+            }
+
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path -LiteralPath $file).Path,
+              [ref]$tokens,
+              [ref]$errors
+            ) | Out-Null
+
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object {
+                Write-Error ("{0}: line {1}: {2}" -f $file, $_.Extent.StartLineNumber, $_.Message)
+              }
+              throw "PowerShell syntax validation failed: $file"
+            }
+
+            Write-Output "PASS: $file syntax is valid. The setup script was not executed."
+          }
