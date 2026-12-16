@@ -229,7 +229,7 @@ jobs:
             Invoke-TestGit $super @('init','-q') | Out-Null
             Invoke-TestGit $super @('config','user.email','ci@example.invalid') | Out-Null
             Invoke-TestGit $super @('config','user.name','CI Test') | Out-Null
-            $subAdd = Invoke-TestGit $super @('-c','protocol.file.allow=always','submodule','add','-q',$subSource,'deps/sub')
+            $subAdd = Invoke-TestGit $super @('-c','protocol.file.allow=always','-c','core.autocrlf=false','submodule','add','-q',$subSource,'deps/sub')
             Assert-Equal $subAdd.ExitCode 0 'Local submodule setup'
             Invoke-TestGit $super @('commit','-q','-m','add submodule') | Out-Null
             Invoke-TestGit $super @('config','diff.ignoreSubmodules','all') | Out-Null
