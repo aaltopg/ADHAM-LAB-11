@@ -1014,8 +1014,8 @@ if ($null -eq $gitCmd) {
             }
         }
 
-        $unstaged = Invoke-Native -FilePath $gitCmd.Path -ArgumentList @('--no-optional-locks', '--ignore-submodules=none', '-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--quiet')
-        $staged = Invoke-Native -FilePath $gitCmd.Path -ArgumentList @('--no-optional-locks', '--ignore-submodules=none', '-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--cached', '--quiet')
+        $unstaged = Invoke-Native -FilePath $gitCmd.Path -ArgumentList @('--no-optional-locks', '-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--ignore-submodules=none', '--quiet')
+        $staged = Invoke-Native -FilePath $gitCmd.Path -ArgumentList @('--no-optional-locks', '-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--cached', '--ignore-submodules=none', '--quiet')
         $gitDirtyCheckFailed = $false
 
         if ($unstaged.ExitCode -eq 0) {
@@ -1222,8 +1222,8 @@ $script:tempInvocationId = [Guid]::NewGuid().ToString("N")
     # Exit 1 means dirty; any other nonzero exit is an inspection failure. Disable index refresh
     # so this read-only guard cannot update .git/index metadata.
     $preWriteGit = Get-Command git -CommandType Application -ErrorAction Stop
-    $preWriteUnstaged = Invoke-Native -FilePath $preWriteGit.Path -ArgumentList @('--no-optional-locks', '--ignore-submodules=none', '-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--quiet')
-    $preWriteStaged = Invoke-Native -FilePath $preWriteGit.Path -ArgumentList @('--no-optional-locks', '--ignore-submodules=none', '-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--cached', '--quiet')
+    $preWriteUnstaged = Invoke-Native -FilePath $preWriteGit.Path -ArgumentList @('--no-optional-locks', '-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--ignore-submodules=none', '--quiet')
+    $preWriteStaged = Invoke-Native -FilePath $preWriteGit.Path -ArgumentList @('--no-optional-locks', '-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--cached', '--ignore-submodules=none', '--quiet')
     $preWriteTrackedState = Get-TrackedGitState -UnstagedExitCode $preWriteUnstaged.ExitCode -StagedExitCode $preWriteStaged.ExitCode
     if ($preWriteTrackedState -ne "no tracked staged or unstaged changes") {
         throw "Pre-write Git safety check rejected tracked state '$preWriteTrackedState' after confirmation. No setup writes were started; restore a clean tracked worktree and rerun."
@@ -1553,8 +1553,8 @@ if ($branchFinal.ExitCode -ne 0 -or $branchFinal.Output.Count -eq 0) {
 }
 $branchFinalName = $branchFinal.Output[0].Trim()
 
-$unstagedFinal = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('--no-optional-locks', '--ignore-submodules=none', '-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--quiet')
-$stagedFinal = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('--no-optional-locks', '--ignore-submodules=none', '-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--cached', '--quiet')
+$unstagedFinal = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('--no-optional-locks', '-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--ignore-submodules=none', '--quiet')
+$stagedFinal = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('--no-optional-locks', '-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--cached', '--ignore-submodules=none', '--quiet')
 $trackedFinalState = Get-TrackedGitState -UnstagedExitCode $unstagedFinal.ExitCode -StagedExitCode $stagedFinal.ExitCode
 
 $generatedUntracked = New-Object 'System.Collections.Generic.List[string]'
