@@ -95,8 +95,8 @@ jobs:
 
             foreach ($ifNode in $ifNodes) {
               foreach ($clause in $ifNode.Clauses) {
-                if ($clause.Condition.Extent.Text -match $ConditionPattern) {
-                  $throws = @($clause.StatementBlock.FindAll({
+                if ($clause.Item1.Extent.Text -match $ConditionPattern) {
+                  $throws = @($clause.Item2.FindAll({
                     param($node)
                     $node -is [System.Management.Automation.Language.ThrowStatementAst]
                   }, $true))
