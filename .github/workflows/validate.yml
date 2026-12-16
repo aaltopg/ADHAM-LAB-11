@@ -87,26 +87,31 @@ jobs:
             $node -is [System.Management.Automation.Language.IfStatementAst]
           }, $true))
 
-          function Assert-ThrowingIfCondition {
+          function Get-DirectThrowingGuard {
             param(
               [string]$ConditionPattern,
               [string]$Description
             )
 
+            $matches = @()
             foreach ($ifNode in $ifNodes) {
               foreach ($clause in $ifNode.Clauses) {
                 if ($clause.Item1.Extent.Text -match $ConditionPattern) {
-                  $throws = @($clause.Item2.FindAll({
-                    param($node)
-                    $node -is [System.Management.Automation.Language.ThrowStatementAst]
-                  }, $true))
-                  if ($throws.Count -gt 0) {
-                    return
+                  # A throw must be a direct statement in the matched branch,
+                  # not hidden in a nested condition that may never execute.
+                  $directThrows = @($clause.Item2.Statements | Where-Object {
+                    $_ -is [System.Management.Automation.Language.ThrowStatementAst]
+                  })
+                  if ($directThrows.Count -eq 1) {
+                    $matches += [pscustomobject]@{ If = $ifNode; Clause = $clause; Throw = $directThrows[0] }
                   }
                 }
               }
             }
-            throw "Missing fail-closed If/throw control flow: $Description"
+            if ($matches.Count -ne 1) {
+              throw "Expected exactly one direct fail-closed If/throw guard: $Description"
+            }
+            return $matches[0]
           }
 
           # Both production paths must call the same top-level helper that the isolated harness executes.
@@ -139,21 +144,32 @@ jobs:
           if ($helperCalls.Count -ne 2 -or $preWriteHelperCalls.Count -ne 1 -or $finalHelperCalls.Count -ne 1) {
             throw 'Pre-write and final production paths must pass their matching unstaged and staged exit codes to the shared helper.'
           }
-          Assert-ThrowingIfCondition '\$preWriteTrackedState\s+-ne\s+"no tracked staged or unstaged changes"' 'pre-write shared Git-state rejection'
-          Assert-ThrowingIfCondition '\$trackedFinalState\s+-ne\s+"no tracked staged or unstaged changes"' 'final shared Git-state rejection'
-          Assert-ThrowingIfCondition '\$status\.ExitCode\s+-ne\s+0' 'final git status failure'
+          $preWriteGuard = Get-DirectThrowingGuard '\$preWriteTrackedState\s+-ne\s+"no tracked staged or unstaged changes"' 'pre-write shared Git-state rejection'
+          $finalStateGuard = Get-DirectThrowingGuard '\$trackedFinalState\s+-ne\s+"no tracked staged or unstaged changes"' 'final shared Git-state rejection'
+          $statusGuard = Get-DirectThrowingGuard '\$status\.ExitCode\s+-ne\s+0' 'final git status failure'
           if ($scriptText -notmatch 'Pre-write safety checks failed') {
             throw 'Pre-write fatal reporting path is missing.'
           }
 
           # The pre-write guard must appear before the first directory creation
           # command in the executable SAFE WRITE section.
-          $guardMarker = $scriptText.IndexOf('# Recheck tracked Git state after confirmation and immediately before the first write.', [System.StringComparison]::Ordinal)
+          $directoryCreateCommands = @($ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst] -and
+            $node.GetCommandName() -eq 'New-Item' -and
+            $node.Extent.Text -match '-ItemType\s+Directory' -and
+            $node.Extent.Text -match '\$directoryPath'
+          }, $true))
+          if ($directoryCreateCommands.Count -lt 1) {
+            throw 'Could not locate the executable directory-creation command in the script AST.'
+          }
+          $firstDirectoryCreate = $directoryCreateCommands | Sort-Object { $_.Extent.StartOffset } | Select-Object -First 1
           $safeWriteMarker = $scriptText.IndexOf('=== 3. SAFE WRITE ===', [System.StringComparison]::Ordinal)
-          $directoryCreateMarker = $scriptText.IndexOf('New-Item -ItemType Directory -Path $directoryPath', [System.StringComparison]::Ordinal)
-          if ($guardMarker -lt 0 -or $safeWriteMarker -lt 0 -or $directoryCreateMarker -lt 0 -or
-              -not ($guardMarker -lt $safeWriteMarker -and $safeWriteMarker -lt $directoryCreateMarker)) {
-            throw 'Pre-write Git guard is not positioned before the safe-write directory creation path.'
+          if ($safeWriteMarker -lt 0 -or
+              -not ($preWriteGuard.If.Extent.StartOffset -lt $firstDirectoryCreate.Extent.StartOffset) -or
+              -not ($preWriteGuard.Throw.Extent.StartOffset -lt $firstDirectoryCreate.Extent.StartOffset) -or
+              -not ($preWriteGuard.If.Extent.StartOffset -gt $safeWriteMarker)) {
+            throw 'Executable pre-write Git guard must be inside the safe-write section and before the first directory creation.'
           }
 
           # All six production diff calls must prevent optional index writes and
