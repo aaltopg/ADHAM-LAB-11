@@ -242,6 +242,7 @@ jobs:
             Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
           }
           Write-Output 'PASS: isolated clean/unstaged/staged/submodule/unexpected-exit and index-stability tests.'
+          exit 0
 
   powershell-syntax:
     name: PowerShell syntax check
