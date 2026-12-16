@@ -988,8 +988,8 @@ if ($null -eq $gitCmd) {
             }
         }
 
-        $unstaged = Invoke-Native -FilePath $gitCmd.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', 'diff', '--quiet')
-        $staged = Invoke-Native -FilePath $gitCmd.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', 'diff', '--cached', '--quiet')
+        $unstaged = Invoke-Native -FilePath $gitCmd.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--quiet')
+        $staged = Invoke-Native -FilePath $gitCmd.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--cached', '--quiet')
         $gitDirtyCheckFailed = $false
 
         if ($unstaged.ExitCode -eq 0) {
@@ -1182,23 +1182,8 @@ foreach ($relPath in $plannedTargets) {
     }
 }
 
-# Recheck tracked Git state after confirmation and immediately before the first write.
-# Exit 1 means dirty; any other nonzero exit is an inspection failure. Disable index refresh
-# so this read-only guard cannot update .git/index metadata.
-$preWriteGit = Get-Command git -CommandType Application -ErrorAction Stop
-$preWriteUnstaged = Invoke-Native -FilePath $preWriteGit.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', 'diff', '--quiet')
-$preWriteStaged = Invoke-Native -FilePath $preWriteGit.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', 'diff', '--cached', '--quiet')
-if ($preWriteUnstaged.ExitCode -notin @(0, 1)) {
-    throw "Pre-write Git unstaged-state inspection failed (exit $($preWriteUnstaged.ExitCode)): $($preWriteUnstaged.Output -join ' ')"
-}
-if ($preWriteStaged.ExitCode -notin @(0, 1)) {
-    throw "Pre-write Git staged-state inspection failed (exit $($preWriteStaged.ExitCode)): $($preWriteStaged.Output -join ' ')"
-}
-if ($preWriteUnstaged.ExitCode -eq 1 -or $preWriteStaged.ExitCode -eq 1) {
-    throw "Pre-write Git safety check found tracked changes after confirmation. No setup writes were started; restore a clean tracked worktree and rerun."
-}
-
-# C9: track every created object before later operations can fail.
+try {
+    # C9: track every created object before later operations can fail.
 $script:createdDirs = New-Object 'System.Collections.Generic.List[string]'
 $script:verifiedCreatedDirs = New-Object 'System.Collections.Generic.List[string]'
 $script:unverifiedCreatedDirs = New-Object 'System.Collections.Generic.List[string]'
@@ -1206,6 +1191,29 @@ $script:createdFiles = New-Object 'System.Collections.Generic.List[string]'
 $script:incompleteFiles = New-Object 'System.Collections.Generic.List[string]'
 $script:tempFiles = New-Object 'System.Collections.Generic.List[object]'
 $script:tempInvocationId = [Guid]::NewGuid().ToString("N")
+
+# Recheck tracked Git state after confirmation and immediately before the first write.
+    # Exit 1 means dirty; any other nonzero exit is an inspection failure. Disable index refresh
+    # so this read-only guard cannot update .git/index metadata.
+    $preWriteGit = Get-Command git -CommandType Application -ErrorAction Stop
+    $preWriteUnstaged = Invoke-Native -FilePath $preWriteGit.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--quiet')
+    $preWriteStaged = Invoke-Native -FilePath $preWriteGit.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--cached', '--quiet')
+    if ($preWriteUnstaged.ExitCode -notin @(0, 1)) {
+        throw "Pre-write Git unstaged-state inspection failed (exit $($preWriteUnstaged.ExitCode)): $($preWriteUnstaged.Output -join ' ')"
+    }
+    if ($preWriteStaged.ExitCode -notin @(0, 1)) {
+        throw "Pre-write Git staged-state inspection failed (exit $($preWriteStaged.ExitCode)): $($preWriteStaged.Output -join ' ')"
+    }
+    if ($preWriteUnstaged.ExitCode -eq 1 -or $preWriteStaged.ExitCode -eq 1) {
+        throw "Pre-write Git safety check found tracked changes after confirmation. No setup writes were started; restore a clean tracked worktree and rerun."
+    }
+    
+    
+} catch {
+    Write-Host "`n[FATAL] Pre-write safety checks failed: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "Final Status: FAIL" -ForegroundColor Red
+    exit 99
+}
 
 function Invoke-VerifiedTempCleanup {
     foreach ($tempRecord in $script:tempFiles) {
@@ -1513,8 +1521,8 @@ if ($branchFinal.ExitCode -ne 0 -or $branchFinal.Output.Count -eq 0) {
 }
 $branchFinalName = $branchFinal.Output[0].Trim()
 
-$unstagedFinal = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', 'diff', '--quiet')
-$stagedFinal = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', 'diff', '--cached', '--quiet')
+$unstagedFinal = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--quiet')
+$stagedFinal = Invoke-Native -FilePath $gitCommand.Path -ArgumentList @('-c', 'diff.autoRefreshIndex=false', '-c', 'diff.ignoreSubmodules=none', 'diff', '--cached', '--quiet')
 $trackedFinalState = "inspection error"
 if ($unstagedFinal.ExitCode -eq 0 -and $stagedFinal.ExitCode -eq 0) {
     $trackedFinalState = "no tracked staged or unstaged changes"
@@ -1558,6 +1566,9 @@ if ($generatedUntracked.Count -gt 0) {
 
 if ($trackedFinalState -eq "inspection error") {
     throw "Final Git inspection was incomplete; PASS is not permitted."
+}
+if ($trackedFinalState -ne "no tracked staged or unstaged changes") {
+    throw "Final Git inspection found tracked changes ($trackedFinalState); PASS is not permitted."
 }
 if ($preflightWarnings.Count -gt 0) { Write-Host "`nFinal Status: WARNING (completed with non-blocking sensitive-file notices)" -ForegroundColor Yellow }
 else { Write-Host "`nFinal Status: PASS" -ForegroundColor Green }
