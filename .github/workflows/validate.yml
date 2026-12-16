@@ -17,6 +17,7 @@ on:
     paths:
       - setup-infrastructure-v1.4.2.ps1
       - setup-infrastructure-v1.4.3.ps1
+      - .github/workflows/validate.yml
   workflow_dispatch:
 
 permissions:
