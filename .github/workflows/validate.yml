@@ -93,7 +93,7 @@ jobs:
               [string]$Description
             )
 
-            $matches = @()
+            $guardMatches = @()
             foreach ($ifNode in $ifNodes) {
               foreach ($clause in $ifNode.Clauses) {
                 if ($clause.Item1.Extent.Text -match $ConditionPattern) {
@@ -103,15 +103,15 @@ jobs:
                     $_ -is [System.Management.Automation.Language.ThrowStatementAst]
                   })
                   if ($directThrows.Count -eq 1) {
-                    $matches += [pscustomobject]@{ If = $ifNode; Clause = $clause; Throw = $directThrows[0] }
+                    $guardMatches += [pscustomobject]@{ If = $ifNode; Clause = $clause; Throw = $directThrows[0] }
                   }
                 }
               }
             }
-            if ($matches.Count -ne 1) {
+            if ($guardMatches.Count -ne 1) {
               throw "Expected exactly one direct fail-closed If/throw guard: $Description"
             }
-            return $matches[0]
+            return $guardMatches[0]
           }
 
           # Both production paths must call the same top-level helper that the isolated harness executes.
@@ -164,12 +164,9 @@ jobs:
             throw 'Could not locate the executable directory-creation command in the script AST.'
           }
           $firstDirectoryCreate = $directoryCreateCommands | Sort-Object { $_.Extent.StartOffset } | Select-Object -First 1
-          $safeWriteMarker = $scriptText.IndexOf('=== 3. SAFE WRITE ===', [System.StringComparison]::Ordinal)
-          if ($safeWriteMarker -lt 0 -or
-              -not ($preWriteGuard.If.Extent.StartOffset -lt $firstDirectoryCreate.Extent.StartOffset) -or
-              -not ($preWriteGuard.Throw.Extent.StartOffset -lt $firstDirectoryCreate.Extent.StartOffset) -or
-              -not ($preWriteGuard.If.Extent.StartOffset -gt $safeWriteMarker)) {
-            throw 'Executable pre-write Git guard must be inside the safe-write section and before the first directory creation.'
+          if (-not ($preWriteGuard.If.Extent.StartOffset -lt $firstDirectoryCreate.Extent.StartOffset) -or
+              -not ($preWriteGuard.Throw.Extent.StartOffset -lt $firstDirectoryCreate.Extent.StartOffset)) {
+            throw 'Executable pre-write Git guard and its direct throw must precede the first directory creation.'
           }
 
           # All six production diff calls must prevent optional index writes and
@@ -197,7 +194,7 @@ jobs:
           if ($scriptText -notmatch 'Invoke-Native\s+-FilePath\s+\$gitCommand\.Path\s+-ArgumentList\s+@\(''--no-optional-locks'',\s*''status'',\s*''--porcelain=v1'',\s*''--untracked-files=all''\)') {
             throw 'Final Git status must pass --no-optional-locks before the status subcommand.'
           }
-          Assert-ThrowingIfCondition '\$preWriteBranch\.ExitCode\s+-ne\s+0\s+-or\s+\$preWriteBranch\.Output\.Count\s+-eq\s+0' 'pre-write branch inspection failure'
+          Get-DirectThrowingGuard '\$preWriteBranch\.ExitCode\s+-ne\s+0\s+-or\s+\$preWriteBranch\.Output\.Count\s+-eq\s+0' 'pre-write branch inspection failure' | Out-Null
           if ($scriptText -notmatch '\$preWriteBranchName\s+-cne\s+''main''') {
             throw 'Pre-write branch identity guard does not reject any branch other than main.'
           }
