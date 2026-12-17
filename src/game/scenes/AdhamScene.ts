@@ -36,7 +36,8 @@ export class AdhamScene extends Phaser.Scene {
 
     this.player = this.physics.add.sprite(90, 400, "adham-solid");
     this.player.setDisplaySize(34, 48).setTint(0x5ee7ff).setCollideWorldBounds(true).setBounce(0.02);
-    this.player.body?.setSize(28, 44);
+    // Arcade Body.setSize expects source-texture units, not display pixels.
+    this.player.body?.setSize(28 / this.player.scaleX, 44 / this.player.scaleY);
     this.physics.add.collider(this.player, ground);
 
     const platform = this.physics.add.staticImage(475, 360, "adham-solid").setVisible(false);
