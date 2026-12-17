@@ -40,14 +40,15 @@ The project brief specifies a 3D Comic / 2.5D visual experience. A later storybo
 - 99 — APPROVED FINAL ASSETS
 
 ## Current verified baseline (2026-12-17)
-- Private GitHub repository exists; default branch is `main`.
-- `main` has at least the initial repository and uploaded project files; README.md currently contains only the project title.
-- PR #4, `feat/game-prototype-foundation`, is open and unmerged. Its description reports a React/Vite/TypeScript shell, Phaser side-scrolling vertical slice, keyboard/touch controls, collectibles, exit gate, IndexedDB persistence, Capacitor config, tests and CI workflow. Its own description says local checks were not run and Android device validation remains required. Treat implementation claims as pending independent verification.
-- PRs #1, #2, and #3 are also open and unmerged. Do not merge any PR without explicit Product Owner approval.
-- GitHub Issue #5, “Production control tower: parallel art, game, UI, and QA workstreams,” is open and contains the approved parallel workstream plan.
-- Dropbox production hub exists. The inspected `03 — VISUAL ASSETS` folder contains character reference, turnaround, and animation-related image files.
-- The inspected `04 — MINI GAMES` and `05 — AUDIO & STORY` folders were empty at the time of verification.
-- The five PROJECT_CONTROL files are being introduced on a separate branch; they are not yet part of main.
+- The private GitHub repository's default branch is `main`, currently at `4e202c4` (`chore: add durable project control and Manus handover docs`).
+- The five `PROJECT_CONTROL/` files are already on `main` following merged PR #6. This supersedes earlier notes saying they were only on a branch.
+- The `main` tree contains the five control documents, a title-only `README.md`, and `setup-infrastructure-v1.4.1.ps1.txt`. No game application source is on `main`; do not execute the setup script.
+- PR #4 (`feat/game-prototype-foundation`) remains open and draft at `97abcc3`. Its branch contains the React/Vite/TypeScript shell, Phaser placeholder shard level, touch/keyboard input, IndexedDB progress record, generic branching-story engine, tests, CI, and a committed `package-lock.json`; CI installs with `npm ci`. It remains unmerged and is not part of `main`.
+- Both latest PR #4 GitHub Actions runs passed ([#50112720935](https://github.com/aaltopg/ADHAM-LAB-11/actions/runs/50112720935), [#50112705032](https://github.com/aaltopg/ADHAM-LAB-11/actions/runs/50112705032)). Isolated local `npm ci`, typecheck, six tests, and build passed; the build retains its ~1.64 MB minified chunk warning. See the takeover report for details.
+- PRs #1–#3 remain open. PR #6 is merged. GitHub Issue #5, “Production control tower: parallel art, game, UI, and QA workstreams,” remains open.
+- The Dropbox connector is enabled, but the connected root listing returned no entries and filename search for `ADHAM` found no files. The named production hub and its contents cannot be verified in the connected account context; previous Dropbox inventory claims need re-verification after access is available.
+- A character-reference sheet was attached in the takeover conversation, but no durable Dropbox/GitHub location or provenance was verified.
+- The prototype is not the complete game: no final art, integrated narrative UI, mini-game, audio, verified Android device test, offline acceptance, or release URL has been established.
 
 ## Operating principles
 1. Do not restart or duplicate existing work.

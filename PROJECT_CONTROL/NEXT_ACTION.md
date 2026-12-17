@@ -2,17 +2,18 @@
 Last verified: 2026-12-17
 
 ## Current handover checkpoint
-The project is an existing repository and production hub, not a greenfield build. The five control documents are being introduced on branch `chore/project-control-handover`. No changes to `main` are authorized.
+The project is an existing repository and production hub, not a greenfield build. Current `main` is `4e202c4`; the five control documents are merged via PR #6. PR #4 remains a draft prototype at `97abcc3`, not part of `main`. Its lockfile-backed `npm ci`, typecheck, six unit tests, production build, and both latest CI runs pass; the build still emits a large-chunk warning. No PR was merged and `main` is unchanged.
+
+The Dropbox connector is enabled, but its connected root is empty and no `ADHAM` files were found. The production hub cannot be inspected until it is shared/mounted or its folder access is provided. Treat prior Dropbox inventory claims as unverified until then.
 
 ## Immediate next action
-**Complete an evidence-based review of PR #4 and establish a verified prototype baseline.**
+**Unblock the Dropbox asset audit, then continue the prototype acceptance and production workstreams.**
 
-1. Inspect the complete PR #4 diff and changed files.
-2. Inspect latest CI/workflow results; distinguish passing CI from checks not run.
-3. Run or verify install, typecheck, tests, and production build in an isolated branch/workspace. Do not execute unrelated infrastructure scripts.
-4. Check whether the prototype actually runs and inspect Phaser scene, touch controls, and IndexedDB save/load implementation.
-5. Produce a concise review with file/line evidence, test logs, risks, and exact fixes.
-6. Do not merge PR #4. Submit findings and recommended changes for Product Owner approval.
+1. Make `ADHAM LAB 11 — PRODUCTION HUB` visible in the connected Dropbox account (share/mount the folder or provide its Dropbox folder link), then inventory file names, dimensions, formats, transparency, intended use, provenance, and status.
+2. Review PR #4 as a prototype, not a release. Verify browser gameplay and IndexedDB restoration; connect the story engine to the narrative flow; decide whether to address the remaining large bundle. The lockfile and deterministic CI install are now implemented. Keep PR #4 unmerged pending Product Owner acceptance.
+3. Establish character/animation, environment, and UI asset contracts from verified sources and the approved visual direction; do not regenerate the supplied character reference or launch paid generation.
+4. Author the branching story and unconditional-love ending, define the first mini-game, and prepare the audio plan; integrate only approved assets.
+5. Run browser, Android, touch, offline, save/load, and performance QA; deploy only after the release checklist and required approval.
 
 ## After prototype baseline
 1. Audit Dropbox `03 — VISUAL ASSETS` and produce an asset manifest (file, dimensions, format, transparency, intended use, status, provenance).
@@ -26,7 +27,7 @@ The project is an existing repository and production hub, not a greenfield build
 You are taking over ADHAM LAB 11. Do not start from scratch.
 - Read all files in `PROJECT_CONTROL/` first.
 - Inspect the actual repository default branch, recent commits, branches, open PRs, issues, and CI.
-- Inspect Dropbox `ADHAM LAB 11 — PRODUCTION HUB`, especially relevant deliverable folders.
+- Inspect Dropbox `ADHAM LAB 11 — PRODUCTION HUB`, especially relevant deliverable folders; if it is not visible, request access instead of relying on old notes.
 - Compare documentation with actual evidence; update discrepancies rather than assuming this file is current.
 - Resume from this file's Immediate next action unless repository evidence shows it is already completed.
 - Never claim completion without verifiable files, commit/PR links, CI results, or QA evidence.
