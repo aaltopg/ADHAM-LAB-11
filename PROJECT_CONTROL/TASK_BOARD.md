@@ -6,20 +6,22 @@ A task is DONE-VERIFIED only when evidence is linked.
 
 | ID | Workstream | Task | Status | Evidence / dependency |
 |---|---|---|---|---|
-| GOV-01 | Governance | Establish durable project control documents | IN PROGRESS | This branch: chore/project-control-handover |
-| ENG-01 | Engineering | Review PR #4 prototype and inspect actual diff/CI | NEEDS REVIEW | PR #4; do not merge without approval |
-| ENG-02 | Engineering | Verify install, typecheck, tests, production build | NOT STARTED | Depends on safe isolated checkout/CI evidence |
-| ENG-03 | Engineering | Validate touch controls and IndexedDB persistence on Android | NOT STARTED | Device validation required |
-| ART-01 | Character | Audit existing character references and animation assets | NOT STARTED | Dropbox 03 — VISUAL ASSETS |
-| ART-02 | Character | Define animation asset contract and required states | NOT STARTED | Idle, Walk, Run, Jump, Land, Victory, Damage per Issue #5 |
-| ART-03 | World | Create reusable level 01 environment kit and asset manifest | NOT STARTED | Moodboard/visual direction proof before large batches |
+| GOV-01 | Governance | Establish durable project control documents | DONE-VERIFIED | Merged PR #6; current `main` commit `4e202c4` |
+| GOV-02 | Governance | Reconcile handover notes with current repo, CI, tests, and Dropbox evidence | IN PROGRESS | This branch's takeover report/status update; Dropbox hub still inaccessible |
+| ENG-01 | Engineering | Review PR #4 prototype and inspect actual diff/CI | NEEDS REVIEW | PR #4 head `7e23dc1`; CI/local checks pass; product acceptance remains; do not merge without approval |
+| ENG-02 | Engineering | Verify install, typecheck, tests, production build | DONE-VERIFIED | Disposable worktree at `7e23dc1`: typecheck, 6 tests, build pass; [CI run #50071353267](https://github.com/aaltopg/ADHAM-LAB-11/actions/runs/50071353267) |
+| ENG-03 | Engineering | Validate touch controls and IndexedDB persistence on Android/browser | BLOCKED | No browser gameplay or Android device validation evidence; device validation requires a suitable device |
+| ENG-04 | Engineering | Pin dependency resolution and assess prototype bundle size | NOT STARTED | PR #4 has no committed lockfile; build warns at ~1.64 MB minified JavaScript |
+| ART-01 | Character | Audit existing character references and animation assets | BLOCKED | Connected Dropbox root listing/search returned no project files; need hub shared/mounted |
+| ART-02 | Character | Define animation asset contract and required states | BLOCKED | Depends on verified source assets and approved character reference; Idle, Walk, Run, Jump, Land, Victory, Damage per Issue #5 |
+| ART-03 | World | Create reusable level 01 environment kit and asset manifest | BLOCKED | Depends on accessible assets and confirmed visual direction before production |
 | UX-01 | UI/UX | Define menu, level select, HUD, pause, completion, rewards | NOT STARTED | Consistent Arabic/English design system |
-| STORY-01 | Story | Write approved story outline, branches, dialogue, family ending | NOT STARTED | Core message in MASTER_CONTEXT.md |
-| GAME-01 | Mini-games | Specify and implement first mini-game(s) | NOT STARTED | Dropbox 04 folder currently empty |
-| AUDIO-01 | Audio | Define audio plan and produce voice/music/SFX assets | NOT STARTED | Dropbox 05 folder currently empty |
+| STORY-01 | Story | Write approved story outline, branches, dialogue, family ending | IN PROGRESS | Generic `StoryEngine` exists in PR #4 but is not integrated; authored story and family ending remain |
+| GAME-01 | Mini-games | Specify and implement first mini-game(s) | NOT STARTED | No mini-game in PR #4; Dropbox contents cannot be verified until access is available |
+| AUDIO-01 | Audio | Define audio plan and produce voice/music/SFX assets | NOT STARTED | No audio deliverables verified; Dropbox hub not visible |
 | INT-01 | Integration | Integrate approved assets against stable manifests | BLOCKED | Depends on asset contracts and prototype review |
-| QA-01 | QA | Establish browser gameplay smoke test and release checklist | NOT STARTED | CI + manual QA |
-| QA-02 | QA | Verify offline behavior, performance, save integrity | NOT STARTED | Depends on integrated build |
+| QA-01 | QA | Establish browser gameplay smoke test and release checklist | IN PROGRESS | Automated checks pass; interactive browser smoke test and Android validation remain |
+| QA-02 | QA | Verify offline behavior, performance, save integrity | BLOCKED | No browser/device evidence; bundle warning and IndexedDB restoration require review |
 | REL-01 | Release | Deploy web build and verify Android browser URL | NOT STARTED | Requires passing QA |
 
 ## Parallelization

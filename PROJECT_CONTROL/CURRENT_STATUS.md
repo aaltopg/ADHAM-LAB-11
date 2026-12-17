@@ -2,47 +2,47 @@
 Last verified: 2026-12-17
 
 ## Overall status
-Existing technical foundation and visual assets are present. The complete game is NOT finished. Current release target remains a browser-based Android-compatible web game.
+An unmerged technical prototype exists on PR #4. The complete game is NOT finished. Current release target remains a browser-based Android-compatible web game.
 
 ## GitHub
-- Repository: `aaltopg/ADHAM-LAB-11` (private)
-- Default branch: `main`
-- Latest inspected main README: title only; not yet a project handover guide.
-- Open, unmerged PRs:
-  - #1 `Chore/GitHub actions powershell validation` — infrastructure/validation work; review before any merge.
-  - #2 `docs: add source acquisition and license inventory`.
-  - #3 `fix: preserve the exact legacy README in v1.4.3` — stacked on PR #1 branch; review only, do not execute its PowerShell script.
-  - #4 `feat: establish playable ADHAM LAB 11 game prototype` — prototype foundation; draft PR.
-- Open Issue #5: parallel production control tower covering character/animation, world art, UI/UX, engineering/integration, QA/release.
-- No PROJECT_CONTROL files existed on main during initial inspection. This handover set is being added on branch `chore/project-control-handover`.
+- Repository: `aaltopg/ADHAM-LAB-11` (private); default branch `main` at `4e202c4`.
+- The five `PROJECT_CONTROL/` documents are already on `main` via merged PR #6. The current README contains only the project title; the main tree has no game application source.
+- Open PRs: #1 PowerShell validation (validation checks pass; Kilo Code Review fails); #2 source/license inventory (Gitar passes; Kilo Code Review fails); #3 legacy README preservation stacked on #1 (PowerShell validation and CodeRabbit pass; Kilo Code Review fails); #4 game prototype (open, draft, unmerged).
+- PR #4 head `7e23dc1` passed GitHub Actions validation: [run #50071353267](https://github.com/aaltopg/ADHAM-LAB-11/actions/runs/50071353267). Earlier prototype commits had failures; later commits, including the current head, pass.
+- Open Issue #5: parallel production control tower for character/animation, world art, UI/UX, engineering/integration, and QA/release.
+- PR #6, which introduced the project-control documents, is merged. Do not merge any remaining PR without explicit Product Owner approval.
 
 ## Dropbox
 Hub: `ADHAM LAB 11 — PRODUCTION HUB`
-- `03 — VISUAL ASSETS`: populated with character reference/turnaround and animation-related visual files.
-- `04 — MINI GAMES`: inspected and empty.
-- `05 — AUDIO & STORY`: inspected and empty.
-- Other production folders were not fully audited in this status pass.
+- The Dropbox connector is enabled and authenticated, but listing the connected root returned no entries and filename search for `ADHAM` returned no files.
+- The named hub and its subfolders/assets are not visible or verified in this account context. Earlier notes claiming specific folder contents are not current evidence; repeat the inventory after the hub is shared/mounted.
+- A character-reference sheet was attached in the takeover conversation, but no durable Dropbox/GitHub location or provenance was verified.
 
 ## Completed / available (verified existence, not final acceptance)
-- GitHub repository and production Dropbox hub exist.
-- Character visual references and sprite/animation-related files are present in Dropbox.
-- A prototype implementation is described in PR #4, but its runtime, tests, and build must be independently verified.
+- GitHub repository, project-control files on `main`, Issue #5, and PRs #1–#4 exist.
+- PR #4 contains a React/Vite/TypeScript shell, Phaser placeholder shard level, touch/keyboard controls, IndexedDB progress record, generic branching-story engine, tests, and CI workflow.
+- At current PR #4 head `7e23dc1`, GitHub Actions passed; isolated local typecheck passed, all 6 unit tests passed, and production build passed with a large-chunk warning. The lockfile is not committed.
 - Parallel workstream plan exists in Issue #5.
 
 ## In progress / pending verification
-- PR #4 review, CI results, and Android touch/persistence validation.
-- Asset inventory: dimensions, transparency, frame alignment, character consistency, licensing/provenance.
+- PR #4 product/technical acceptance; browser gameplay smoke test and IndexedDB load/save verification.
+- Android browser touch validation and performance check.
+- Asset inventory: dimensions, transparency, frame alignment, character consistency, licensing/provenance, after Dropbox access is restored.
 - Stable asset contracts for animation, level art, UI, and integration.
 - Story, branching dialogue, mini-game designs, and audio deliverables.
-- Browser and Android QA; offline behavior and performance.
+- Browser and Android QA; offline behavior, save integrity, and performance.
 - Deployment of the final web build.
 
 ## Important gaps
 - No complete game/release candidate has been verified.
-- Mini-games and audio/story folders inspected were empty.
+- The prototype branch is unmerged; no final visual assets, authored narrative, mini-game, or audio deliverables are verified.
+- Connected Dropbox root/search showed no project hub or files.
 - No verified final hosting URL.
 - No completed Android device test evidence.
 - No verified offline acceptance test.
+- No committed lockfile; production build reports a ~1.64 MB minified JavaScript chunk.
+
+See [TAKEOVER_REPORT_2026-12-17.md](TAKEOVER_REPORT_2026-12-17.md) for the evidence-based handover summary and recommended sequence.
 
 ## Safety gates
 - Do not merge PRs or push changes to main without explicit Product Owner approval.
