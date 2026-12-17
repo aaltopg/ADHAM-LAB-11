@@ -8,10 +8,10 @@ A task is DONE-VERIFIED only when evidence is linked.
 |---|---|---|---|---|
 | GOV-01 | Governance | Establish durable project control documents | DONE-VERIFIED | Merged PR #6; current `main` commit `4e202c4` |
 | GOV-02 | Governance | Reconcile handover notes with current repo, CI, tests, and Dropbox evidence | IN PROGRESS | This branch's takeover report/status update; Dropbox hub still inaccessible |
-| ENG-01 | Engineering | Review PR #4 prototype and inspect actual diff/CI | NEEDS REVIEW | PR #4 head `7e23dc1`; CI/local checks pass; product acceptance remains; do not merge without approval |
-| ENG-02 | Engineering | Verify install, typecheck, tests, production build | DONE-VERIFIED | Disposable worktree at `7e23dc1`: typecheck, 6 tests, build pass; [CI run #50071353267](https://github.com/aaltopg/ADHAM-LAB-11/actions/runs/50071353267) |
+| ENG-01 | Engineering | Review PR #4 prototype and inspect actual diff/CI | NEEDS REVIEW | PR #4 head `97abcc3`; both latest CI runs pass; product/browser acceptance remains; do not merge without approval |
+| ENG-02 | Engineering | Verify install, typecheck, tests, production build | DONE-VERIFIED | Isolated worktree at `97abcc3`: `npm ci`, typecheck, 6 tests, build pass; [CI #50112720935](https://github.com/aaltopg/ADHAM-LAB-11/actions/runs/50112720935) and [CI #50112705032](https://github.com/aaltopg/ADHAM-LAB-11/actions/runs/50112705032) pass |
 | ENG-03 | Engineering | Validate touch controls and IndexedDB persistence on Android/browser | BLOCKED | No browser gameplay or Android device validation evidence; device validation requires a suitable device |
-| ENG-04 | Engineering | Pin dependency resolution and assess prototype bundle size | NOT STARTED | PR #4 has no committed lockfile; build warns at ~1.64 MB minified JavaScript |
+| ENG-04 | Engineering | Pin dependency resolution and assess prototype bundle size | DONE-VERIFIED | PR #4 commit `97abcc3` adds `package-lock.json` and `npm ci`; build assessment confirms the ~1.64 MB minified chunk warning remains |
 | ART-01 | Character | Audit existing character references and animation assets | BLOCKED | Connected Dropbox root listing/search returned no project files; need hub shared/mounted |
 | ART-02 | Character | Define animation asset contract and required states | BLOCKED | Depends on verified source assets and approved character reference; Idle, Walk, Run, Jump, Land, Victory, Damage per Issue #5 |
 | ART-03 | World | Create reusable level 01 environment kit and asset manifest | BLOCKED | Depends on accessible assets and confirmed visual direction before production |

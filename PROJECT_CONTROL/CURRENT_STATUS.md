@@ -8,7 +8,8 @@ An unmerged technical prototype exists on PR #4. The complete game is NOT finish
 - Repository: `aaltopg/ADHAM-LAB-11` (private); default branch `main` at `4e202c4`.
 - The five `PROJECT_CONTROL/` documents are already on `main` via merged PR #6. The current README contains only the project title; the main tree has no game application source.
 - Open PRs: #1 PowerShell validation (validation checks pass; Kilo Code Review fails); #2 source/license inventory (Gitar passes; Kilo Code Review fails); #3 legacy README preservation stacked on #1 (PowerShell validation and CodeRabbit pass; Kilo Code Review fails); #4 game prototype (open, draft, unmerged).
-- PR #4 head `7e23dc1` passed GitHub Actions validation: [run #50071353267](https://github.com/aaltopg/ADHAM-LAB-11/actions/runs/50071353267). Earlier prototype commits had failures; later commits, including the current head, pass.
+- PR #4 head `97abcc3` is open, draft, and unmerged. Both GitHub Actions runs triggered by the latest push/PR update passed: [run #50112720935](https://github.com/aaltopg/ADHAM-LAB-11/actions/runs/50112720935) and [run #50112705032](https://github.com/aaltopg/ADHAM-LAB-11/actions/runs/50112705032).
+- PR #7 (takeover documentation) remains open; CodeRabbit and Gitar pass, while Kilo Code Review fails. No PR has been merged and `main` remains unchanged.
 - Open Issue #5: parallel production control tower for character/animation, world art, UI/UX, engineering/integration, and QA/release.
 - PR #6, which introduced the project-control documents, is merged. Do not merge any remaining PR without explicit Product Owner approval.
 
@@ -21,7 +22,7 @@ Hub: `ADHAM LAB 11 — PRODUCTION HUB`
 ## Completed / available (verified existence, not final acceptance)
 - GitHub repository, project-control files on `main`, Issue #5, and PRs #1–#4 exist.
 - PR #4 contains a React/Vite/TypeScript shell, Phaser placeholder shard level, touch/keyboard controls, IndexedDB progress record, generic branching-story engine, tests, and CI workflow.
-- At current PR #4 head `7e23dc1`, GitHub Actions passed; isolated local typecheck passed, all 6 unit tests passed, and production build passed with a large-chunk warning. The lockfile is not committed.
+- At PR #4 head `97abcc3`, `package-lock.json` is committed and CI uses `npm ci`. In an isolated worktree, clean install, typecheck, all 6 unit tests, and production build passed; Vite still warns about a ~1.64 MB minified JS chunk.
 - Parallel workstream plan exists in Issue #5.
 
 ## In progress / pending verification
@@ -40,7 +41,7 @@ Hub: `ADHAM LAB 11 — PRODUCTION HUB`
 - No verified final hosting URL.
 - No completed Android device test evidence.
 - No verified offline acceptance test.
-- No committed lockfile; production build reports a ~1.64 MB minified JavaScript chunk.
+- The production build still reports a ~1.64 MB minified JavaScript chunk; lockfile and deterministic dependency installation are now in place on PR #4.
 
 See [TAKEOVER_REPORT_2026-12-17.md](TAKEOVER_REPORT_2026-12-17.md) for the evidence-based handover summary and recommended sequence.
 
