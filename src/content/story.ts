@@ -22,6 +22,38 @@ export type StoryDefinition = {
   nodes: Record<string, StoryNode>;
 };
 
+// Browser MVP: a short Arabic-first story whose branches reconverge before play.
+export const ADHAM_MVP_STORY: StoryDefinition = {
+  id: "adham-browser-mvp",
+  startNodeId: "welcome",
+  nodes: {
+    welcome: {
+      id: "welcome", sceneId: "intro", title: "مغامرة أدهم تبدأ هنا",
+      dialogue: "في معمل مضيء وسط الوادي، ظهرت بوابة غامضة. على لوحتها عشر بلورات تنتظر مستكشفًا يختار طريقه بنفسه. المستكشف ده أنت يا أدهم!",
+      choices: [
+        { id: "curious", label: "أستكشف سرّ المعمل", nextNodeId: "curiosity" },
+        { id: "brave", label: "أبدأ بالتحدي", nextNodeId: "courage" },
+      ],
+    },
+    curiosity: {
+      id: "curiosity", sceneId: "story", title: "فضول يصنع اكتشافًا",
+      dialogue: "لاحظ أدهم إن ألوان اللوحة بتتكرر. سأل نفسه إيه اللي بيربط بينها، ولما ركّز ظهر له طريق البلورات. فضوله فتح أول باب.",
+      nextNodeId: "shared",
+    },
+    courage: {
+      id: "courage", sceneId: "story", title: "المحاولة تصنع طريقًا",
+      dialogue: "مدّ أدهم إيده للوحة وبدأ يجرب خطوة خطوة. لما خفت ضوء إحدى البلورات، وقف وفكّر وحاول تاني. صبره كشف طريق البوابة.",
+      nextNodeId: "shared",
+    },
+    shared: {
+      id: "shared", sceneId: "game-intro", title: "مهمتك تبدأ",
+      dialogue: "قدامك منصة فوق أرض الوادي وبوابة في آخر الطريق. اتحرك واقفز عشان تجمع البلورات العشر، وبعدها ارجع للبوابة. خُد وقتك يا بطل.",
+      nextNodeId: "play",
+    },
+    play: { id: "play", sceneId: "game", title: "اللعب", dialogue: "اجمع البلورات وافتح البوابة." },
+  },
+};
+
 export function validateStoryDefinition(input: unknown): string[] {
   const errors: string[] = [];
   if (!isRecord(input)) return ["Story definition must be an object."];
@@ -51,6 +83,9 @@ export function validateStoryDefinition(input: unknown): string[] {
     }
     if (typeof value.title !== "string" || typeof value.dialogue !== "string") {
       errors.push(`Node "${key}" needs title and dialogue text.`);
+    } else {
+      if (!value.title.trim()) errors.push(`Node "${key}" needs a non-empty title.`);
+      if (!value.dialogue.trim()) errors.push(`Node "${key}" needs non-empty narration text.`);
     }
 
     const choices = value.choices;
@@ -67,6 +102,7 @@ export function validateStoryDefinition(input: unknown): string[] {
           errors.push(`Node "${key}" contains an invalid choice.`);
           continue;
         }
+        if (!choice.label.trim()) errors.push(`Choice in node "${key}" needs a non-empty label.`);
         if (choiceIds.has(choice.id)) errors.push(`Node "${key}" has duplicate choice id "${choice.id}".`);
         choiceIds.add(choice.id);
         if (!Object.hasOwn(nodes, choice.nextNodeId)) {
@@ -86,10 +122,11 @@ export function validateStoryDefinition(input: unknown): string[] {
 export class StoryEngine {
   private currentNodeId: string;
 
-  constructor(private readonly definition: StoryDefinition) {
+  constructor(private readonly definition: StoryDefinition, initialNodeId?: string) {
     const errors = validateStoryDefinition(definition);
     if (errors.length > 0) throw new Error(`Invalid story definition: ${errors.join(" ")}`);
-    this.currentNodeId = definition.startNodeId;
+    this.currentNodeId = initialNodeId && Object.hasOwn(definition.nodes, initialNodeId)
+      ? initialNodeId : definition.startNodeId;
   }
 
   getCurrentNode(): StoryNode {

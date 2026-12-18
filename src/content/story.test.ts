@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { StoryEngine, validateStoryDefinition, type StoryDefinition } from "./story";
+import { ADHAM_MVP_STORY, StoryEngine, validateStoryDefinition, type StoryDefinition } from "./story";
 
 const branchingStory: StoryDefinition = {
   id: "engine-smoke-test",
@@ -94,5 +94,27 @@ describe("StoryEngine", () => {
     };
     expect(validateStoryDefinition(invalid)).toContain('Node "start" points to missing node "missing".');
     expect(() => new StoryEngine(invalid as StoryDefinition)).toThrow("Invalid story definition");
+  });
+});
+
+describe("ADHAM Browser MVP story", () => {
+  it("is valid and sends both choices through distinct branches to gameplay", () => {
+    expect(validateStoryDefinition(ADHAM_MVP_STORY)).toEqual([]);
+
+    const curious = new StoryEngine(ADHAM_MVP_STORY);
+    expect(curious.choose("curious")).toBe(true);
+    expect(curious.getCurrentNodeId()).toBe("curiosity");
+    curious.advance();
+    expect(curious.getCurrentNodeId()).toBe("shared");
+    curious.advance();
+    expect(curious.getCurrentNode().sceneId).toBe("game");
+
+    const brave = new StoryEngine(ADHAM_MVP_STORY);
+    expect(brave.choose("brave")).toBe(true);
+    expect(brave.getCurrentNodeId()).toBe("courage");
+    brave.advance();
+    expect(brave.getCurrentNodeId()).toBe("shared");
+    brave.advance();
+    expect(brave.getCurrentNode().sceneId).toBe("game");
   });
 });
