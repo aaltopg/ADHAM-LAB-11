@@ -5,6 +5,7 @@ const chapterForScreen: Record<AdventureScreen, number> = {
   story: 0,
   playing: 0,
   "mini-game": 0,
+  "circuit-game": 0,
   "wind-intro": 1,
   "wind-game": 1,
   "bridge-intro": 2,

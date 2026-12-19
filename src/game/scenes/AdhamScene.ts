@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { isGateUnlocked, REQUIRED_SHARDS } from "../rules";
 import { getSceneLayout } from "../layout";
+import { updateJumpAssist } from "../jumpAssist";
 
 type TouchState = { left: boolean; right: boolean; jump: boolean };
 export type AdhamSceneSnapshot = { shards: number; xRatio: number; yRatio: number; velocityX: number; velocityY: number; facingLeft: boolean };
@@ -17,6 +18,8 @@ export class AdhamScene extends Phaser.Scene {
   private completed = false;
   private movingMs = 0;
   private airborne = false;
+  private coyoteMs = 0;
+  private jumpBufferMs = 0;
   private resizeHandler!: (size: Phaser.Structs.Size) => void;
   private loadErrorHandler!: (file: Phaser.Loader.File) => void;
 
@@ -234,13 +237,22 @@ export class AdhamScene extends Phaser.Scene {
     if (!this.player?.body || this.completed) return;
     const left = this.cursors.left?.isDown || this.touch.left;
     const right = this.cursors.right?.isDown || this.touch.right;
-    const jump = Phaser.Input.Keyboard.JustDown(this.cursors.up!) || Phaser.Input.Keyboard.JustDown(this.spaceKey) || this.touch.jump;
+    const jumpPressed = Phaser.Input.Keyboard.JustDown(this.cursors.up!) || Phaser.Input.Keyboard.JustDown(this.spaceKey) || this.touch.jump;
     this.touch.jump = false;
     const body = this.player.body as Phaser.Physics.Arcade.Body;
+    const onGround = body.blocked.down || body.touching.down;
+    const jumpAssist = updateJumpAssist(
+      { coyoteMs: this.coyoteMs, bufferMs: this.jumpBufferMs },
+      onGround,
+      jumpPressed,
+      delta,
+    );
+    this.coyoteMs = jumpAssist.state.coyoteMs;
+    this.jumpBufferMs = jumpAssist.state.bufferMs;
     if (left) body.setVelocityX(-230);
     else if (right) body.setVelocityX(230);
     else body.setVelocityX(0);
-    if (jump && body.blocked.down) body.setVelocityY(-510);
+    if (jumpAssist.shouldJump) body.setVelocityY(-510);
     const moving = Boolean(left) !== Boolean(right);
     this.movingMs = moving ? this.movingMs + delta : 0;
     if (left || right) this.player.setFlipX(Boolean(left && !right));
