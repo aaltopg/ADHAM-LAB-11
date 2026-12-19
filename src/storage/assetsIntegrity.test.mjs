@@ -24,9 +24,7 @@ describe("PWA and offline production assets", () => {
   it("contains a valid installable web manifest with existing icons", () => {
     const manifestPath = path.join(publicDir, "manifest.webmanifest");
     expect(fs.existsSync(manifestPath)).toBe(true);
-    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as {
-      name?: string; display?: string; icons?: Array<{ src: string; sizes: string; type: string }>;
-    };
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
     expect(manifest.name).toBe("ADHAM LAB 11");
     expect(["standalone", "fullscreen", "minimal-ui"]).toContain(manifest.display);
     expect(manifest.icons).toHaveLength(2);
