@@ -7,6 +7,8 @@ on:
       - "package-lock.json"
       - "index.html"
       - "src/**"
+      - "public/**"
+      - "tools/**"
       - "vite.config.ts"
       - "capacitor.config.ts"
       - "tsconfig*.json"
