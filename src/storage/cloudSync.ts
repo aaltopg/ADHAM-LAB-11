@@ -86,11 +86,9 @@ function validBundle(value: unknown): value is ProgressBundle {
 export async function exportProgressToEncryptedString(passphrase: string): Promise<string> {
   const db = await openProgressDatabase();
   const transaction = db.transaction(STORE, "readonly");
+  const values = await Promise.all(IDB_KEYS.map(key => transaction.store.get(key)));
   const indexedDb: Record<string, unknown> = {};
-  for (const key of IDB_KEYS) {
-    const value = await transaction.store.get(key);
-    if (value !== undefined) indexedDb[key] = value;
-  }
+  IDB_KEYS.forEach((key, index) => { if (values[index] !== undefined) indexedDb[key] = values[index]; });
   await transaction.done;
 
   const localStorageData: Record<string, string> = {};
