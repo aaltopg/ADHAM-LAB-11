@@ -12,7 +12,7 @@ import SceneBackdrop from "./SceneBackdrop";
 import ChapterProgress from "./ChapterProgress";
 import TouchControls from "./TouchControls";
 import { useGameSound } from "./useGameSound";
-import HomeScreen from "./HomeScreen";
+import MainLabHub from "./MainLabHub";
 import type { PortalIndex } from "./PortalScreen";
 const PortalScreen = lazy(() => import("./PortalScreen"));
 import { useAdventureMusic } from "./useAdventureMusic";
@@ -361,7 +361,7 @@ function GameApp() {
     if (screen !== "portals" && screen !== "playing" && screen !== "mini-game") music.stop();
   }, [screen]);
 
-  return <main className={`shell ${screen === "intro" ? "home-shell" : ""}`} onClickCapture={(event) => {
+  return <main className={screen === "intro" ? "hub-shell" : "shell"} onClickCapture={(event) => {
     const target = event.target as Element;
     const button = target.closest("button");
     if (button && !button.disabled && !button.hasAttribute("data-sound-toggle")) sound.play("tap");
@@ -377,9 +377,9 @@ function GameApp() {
       </div>
       {screen === "playing" && <div className="score"><span>ENERGY SHARDS</span><strong>{shards.toString().padStart(2, "0")} <i>◆</i></strong></div>}
     </header>}
-    {screen !== "portals" && screen !== "garage" && screen !== "studio" && <ChapterProgress screen={screen} />}
+    {screen !== "intro" && screen !== "portals" && screen !== "garage" && screen !== "studio" && <ChapterProgress screen={screen} />}
     {fullscreenMessage && <p className="fullscreen-message" role="status" dir="rtl">{fullscreenMessage}</p>}
-    {screen === "intro" && <HomeScreen
+    {screen === "intro" && <MainLabHub
       hasCheckpoint={Boolean(checkpoint)}
       soundEnabled={sound.enabled}
       fullscreen={isFullscreen}

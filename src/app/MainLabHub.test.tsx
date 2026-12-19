@@ -1,0 +1,65 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import MainLabHub, { getHubDestinationAction } from "./MainLabHub";
+import type { HomeScreenProps } from "./HomeScreen";
+
+function makeProps(overrides: Partial<HomeScreenProps> = {}): HomeScreenProps {
+  return {
+    hasCheckpoint: false,
+    soundEnabled: true,
+    fullscreen: false,
+    onSound: vi.fn(),
+    onFullscreen: vi.fn(),
+    onStart: vi.fn(),
+    onResume: vi.fn(),
+    onPortals: vi.fn(),
+    onGarage: vi.fn(),
+    onStudio: vi.fn(),
+    onChapter: vi.fn(),
+    ...overrides,
+  };
+}
+
+describe("MainLabHub destination routing", () => {
+  it("routes Secret Missions to portals", () => {
+    const props = makeProps();
+    getHubDestinationAction("secret-missions", props)?.();
+    expect(props.onPortals).toHaveBeenCalledOnce();
+  });
+
+  it("routes Garage to the garage callback", () => {
+    const props = makeProps();
+    getHubDestinationAction("garage", props)?.();
+    expect(props.onGarage).toHaveBeenCalledOnce();
+  });
+
+  it("routes Color Forge to the studio callback", () => {
+    const props = makeProps();
+    getHubDestinationAction("color-forge", props)?.();
+    expect(props.onStudio).toHaveBeenCalledOnce();
+  });
+
+  it.each(["visual-vault", "logic-core", "birthday-11"] as const)("does not invent a callback for %s", (destination) => {
+    expect(getHubDestinationAction(destination, makeProps())).toBeNull();
+  });
+});
+
+describe("MainLabHub presentation", () => {
+  it("shows resume when a checkpoint exists and preserves sound/fullscreen state", () => {
+    const markup = renderToStaticMarkup(<MainLabHub {...makeProps({ hasCheckpoint: true, soundEnabled: false, fullscreen: true })} />);
+    expect(markup).toContain("كمّل المغامرة");
+    expect(markup).toContain('aria-pressed="false"');
+    expect(markup).toContain('aria-label="الخروج من ملء الشاشة"');
+    expect(markup).toContain("ENGINEERED WITH LOVE BY DAD");
+  });
+
+  it("marks unsupported destinations unavailable and exposes accessible hero and robot", () => {
+    const markup = renderToStaticMarkup(<MainLabHub {...makeProps()} />);
+    expect(markup).not.toContain("<main");
+    expect(markup).toContain('aria-label="Visual Vault — قريبًا"');
+    expect(markup).toContain('aria-label="Logic Core — قريبًا"');
+    expect(markup).toContain('alt="أدهم — المستكشف — متحمس"');
+    expect(markup).toContain('aria-label="روبوت أدهم المساعد"');
+    expect(markup).toContain("ابدأ المغامرة");
+  });
+});

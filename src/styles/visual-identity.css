@@ -2,7 +2,7 @@
 :root {
   --al11-deep-navy: #090B18;
   --al11-obsidian: #10172B;
-  --al11-cyan: #00D7E8;
+  --al11-cyan: #B0F9FF;
   --al11-glow-sky: #B0F9FF;
   --al11-purple: #BA29E2;
   --al11-violet: #8B4FE3;
@@ -19,7 +19,7 @@
   --al11-outline: 2px solid var(--al11-ink);
   --al11-panel-border: 1px solid rgb(176 249 255 / 24%);
   --al11-panel-shadow: 0 18px 44px rgb(0 0 0 / 35%), inset 0 1px rgb(255 255 255 / 8%);
-  --al11-glow-cyan: 0 0 24px rgb(0 215 232 / 24%);
+  --al11-glow-cyan: 0 0 24px rgb(176 249 255 / 24%);
   --al11-glow-purple: 0 0 24px rgb(186 41 226 / 22%);
 }
 

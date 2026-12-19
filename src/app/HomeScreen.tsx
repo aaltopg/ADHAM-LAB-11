@@ -16,7 +16,7 @@ function DestinationIcon({ index }: { index: number }) {
   </svg>;
 }
 
-type Props = {
+export type HomeScreenProps = {
   hasCheckpoint: boolean;
   soundEnabled: boolean;
   fullscreen: boolean;
@@ -42,7 +42,7 @@ function readHomeSnapshot(): HomeSnapshot {
   } catch { return { knownBrands: 0, bestGarageScore: 0, dreamCar: null }; }
 }
 
-export default function HomeScreen(props: Props) {
+export default function HomeScreen(props: HomeScreenProps) {
   const [selected, setSelected] = useState<number | null>(null);
   const [snapshot, setSnapshot] = useState(readHomeSnapshot);
   const [portraitUnavailable, setPortraitUnavailable] = useState(false);
