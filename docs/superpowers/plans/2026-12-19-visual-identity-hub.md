@@ -14,7 +14,8 @@
 - Work only on `feat/visual-identity-hub`, based on `feat/phase-4-game-systems`.
 - Do not modify `main`, merge, or deploy.
 - Preserve the existing HomeScreen callback contract and save behavior.
-- **Canonical character source:** `docs/DESIGN/master-character-reference-sheet.png` is the approved final Master Character Reference Sheet described by the project owner. The exact source image must be placed there unchanged when supplied as a file in this execution context.
+- **Canonical character source (immutable):** `docs/DESIGN/Character_reference_sheet_for_boy_c2ee7969_2K.jpg` — Git blob SHA `092aa749a2296de081580d62747b7b643c3f0301`. It already exists on this branch; do not rename, convert, overwrite, or recreate it.
+- **Separate nine-screen concept board:** `docs/DESIGN/Gallery_20261213_1797172375.jpg` — Git blob SHA `499050e30637a39973e41473d7cd23c73425cfbd`. Use it as screen/world composition reference, not as a substitute for the character sheet.
 - Do not use `adham-home-portrait.png` as the master identity source. It may remain a temporary layout fallback only, clearly separated from the approved character art.
 - Derive Explorer, Inventor, and Champion assets from the canonical sheet, preserving face likeness, proportions, approved clothing palette, A11 badges, backpack/gloves/watch details, and pose distinctions. Never fabricate missing visual details.
 - If the canonical image file is not available, implement the component interfaces and layout safely, but keep the three master-art outputs explicitly pending; do not claim they were extracted/generated.
@@ -24,8 +25,7 @@
 ## Reference Sheet: Approved Identity Contract
 - Approximate height 145 cm; stylized proportion 7.5 heads.
 - Face: Adham's real smiling facial likeness; short black curly hair.
-- Skin `#F7C9A9`; hair `#1B181B`; primary jacket/trousers Deep Navy `#1A2A44`.
-- Neon accents Purple `#BA29E2`, Cyan `#B0F9FF`; metallic details `#ADB4BB`.
+- Exact approved identity palette: Main Outfit `#1A2A44`; Purple `#BA29E2`; Cyan `#B0F9FF`; Warm Gold `#FFC66B`; Skin `#F7C9A9`; Metallic `#ADB4BB`; Hair `#1B181B`; Shoes `#FFFFFF`.
 - Sneakers white `#FFFFFF` with navy and neon sole accents.
 - Mandatory luminous `A11` badge on the left chest and on the technical backpack.
 - Half-finger tactical gloves and illuminated smartwatch.
@@ -39,15 +39,15 @@
 ### Task 1: Visual tokens and typography
 **Files:** create `src/styles/visual-identity.css`; modify `src/styles.css`; modify package/font assets only after license verification.
 - [ ] Add tests/static assertions for token names and exact values.
-- [ ] Implement Deep Navy #090B18, Obsidian #10172B, Cyan #00D7E8, Glow Sky #B0F9FF, Purple #BA29E2, Violet #8B4FE3, Gold #FFC66B, Sand #D9A66B, Ink #070B14.
-- [ ] Bundle licensed Cairo and Lalezar font files locally; no remote-only imports.
+- [ ] Implement interface foundation Deep Navy #090B18, Obsidian #10172B, Ink #070B14 plus exact identity palette #1A2A44, #BA29E2, #B0F9FF, #FFC66B, #F7C9A9, #ADB4BB, #1B181B, #FFFFFF.
+- [ ] Set Lalezar display-heading and Cairo UI/body font stacks. Bundle actual font files locally only after license/source verification; no remote-only imports.
 - [ ] Import tokens globally.
 - [ ] Run typecheck and tests.
 
 ### Task 2: Adham hero states and companion robot
 **Files:** create `src/app/AdhamHeroCanvas.tsx`, `src/app/adham-hero.css`, `src/app/CompanionRobot.tsx`, `src/app/companion-robot.css`; component tests.
 - [ ] Test Explorer/Inventor/Champion mode selection, fallback behavior, accessible description, and stable asset URLs.
-- [ ] Add the canonical master sheet at `docs/DESIGN/master-character-reference-sheet.png` when available; do not create a substitute sheet.
+- [x] Confirm canonical master sheet exists at `docs/DESIGN/Character_reference_sheet_for_boy_c2ee7969_2K.jpg` (SHA `092aa749a2296de081580d62747b7b643c3f0301`); preserve it unchanged.
 - [ ] Produce separate Explorer, Inventor, Champion image assets directly from the sheet, preserving all identity contract details. Record source and transformations.
 - [ ] Until the file is available, implement a safe, non-distorting visual component with an explicit pending-art state; the old portrait may be used only as a temporary neutral fallback and must not be represented as any of the three approved costumes.
 - [ ] Implement robot as inline SVG/CSS with reduced-motion support and optional speech bubble.
@@ -75,7 +75,7 @@
 - [ ] Record asset provenance and any art items still pending.
 - [ ] Leave branch unmerged and do not deploy. Create a Draft PR only after the quality gate passes.
 
-- Dropbox source discovery (2026-12-19): the approved visual assets are present under `/ADHAM LAB 11 — PRODUCTION HUB/03 — VISUAL ASSETS/`. Candidate master/reference files include `A AltopG - Character_reference_sheet_for_boy_c2ee7969_2K.jpg` and `A AltopG - Adham Lab 11_ Young Explorer Reference Sheet.png`; do not assume these are interchangeable. Two Gallery source files were found: `A AltopG - Gallery_1797512094919.jpg` and `A AltopG - Gallery_28.jpg`. Project owner confirms the concept board is the nine-screen board and the master reference sheet is the intended Adham identity source. The Dropbox connector can preview and generate temporary download links, but the current GitHub connector only writes UTF-8/base64 blobs and no binary-transfer bridge is available in this execution environment; archival into `docs/DESIGN/` remains pending a verified binary transfer. Do not substitute the older portrait.
+- Asset verification (2026-12-19): the master character sheet and nine-screen concept board were fetched and visually inspected directly from this GitHub branch. Master source: `docs/DESIGN/Character_reference_sheet_for_boy_c2ee7969_2K.jpg` (blob SHA `092aa749a2296de081580d62747b7b643c3f0301`). Concept board: `docs/DESIGN/Gallery_20261213_1797172375.jpg` (blob SHA `499050e30637a39973e41473d7cd23c73425cfbd`). The previous binary-transfer blocker is resolved for these two assets. Keep them distinct and immutable.
 - Task 1 progress: `src/styles/visual-identity.css` created and imported from `src/main.tsx` (commits `7e5474d`, `3f99acd`). Local font files were not found in Dropbox; typography currently defines Lalezar/Cairo-first font stacks with system fallbacks, so licensed local font bundling remains pending. No local typecheck/test/build was run in this session.
 
 ## Execution Notes
