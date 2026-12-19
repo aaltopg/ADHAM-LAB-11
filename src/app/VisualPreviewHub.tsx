@@ -1,6 +1,6 @@
 import { lazy, useEffect, useRef, useState } from "react";
 import type { AdhamScene } from "../game/scenes/AdhamScene";
-import HomeScreen from "./HomeScreen";
+import MainLabHub from "./MainLabHub";
 import TouchControls from "./TouchControls";
 import type { PortalIndex } from "./PortalScreen";
 
@@ -110,17 +110,8 @@ export default function VisualPreviewHub() {
   const [bridgeView, setBridgeView] = useState<BridgeView>("intro");
   const [bridgeApproach, setBridgeApproach] = useState<"wide-base" | "side-brace">("wide-base");
   const [finaleView, setFinaleView] = useState<FinaleView>("memory");
-  const navRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const regularUrl = new URL(window.location.href);
   regularUrl.searchParams.delete("preview");
-
-  useEffect(() => {
-    navRefs.current[active]?.scrollIntoView({
-      block: "nearest",
-      inline: "nearest",
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-    });
-  }, [active]);
 
   const openPortalChallenge = (index: PortalIndex) => {
     if (index === 0) setActive(5);
@@ -136,7 +127,7 @@ export default function VisualPreviewHub() {
   };
 
   const renderScene = () => {
-    if (active === 0) return <HomeScreen
+    if (active === 0) return <MainLabHub
       hasCheckpoint={false}
       soundEnabled={false}
       fullscreen={false}
@@ -214,28 +205,18 @@ export default function VisualPreviewHub() {
     </section>;
   };
 
-  const urlForScene = (index: number) => `معاينة ${index + 1} من ${scenes.length}`;
-
   return <main className="shell visual-preview-shell" dir="rtl">
     <header className="visual-preview-bar">
-      <div className="preview-bar-top">
-        <div><span className="preview-kicker">ADHAM LAB 11 · VISUAL REVIEW</span><h1>شريط المراجعة البصرية</h1></div>
-        <a className="preview-exit" href={`${regularUrl.pathname}${regularUrl.search}${regularUrl.hash}`}>فتح اللعبة العادية</a>
-      </div>
-      <nav className="preview-step-nav" aria-label="عشر محطات للمراجعة">
-        {scenes.map((scene, index) => <button
-          key={scene.title}
-          ref={node => { navRefs.current[index] = node; }}
-          type="button"
-          aria-current={active === index ? "step" : undefined}
-          aria-label={`${urlForScene(index)}: ${scene.title}`}
-          onClick={() => setActive(index)}
-        ><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><strong>{scene.title}</strong></button>)}
-      </nav>
-      <div className="preview-step-controls">
+      <h1 className="preview-visually-hidden">شريط المراجعة البصرية</h1>
+      <div className="preview-compact-controls">
         <button type="button" className="preview-arrow" onClick={() => setActive(index => Math.max(0, index - 1))} disabled={active === 0} aria-label="المشهد السابق">السابق</button>
-        <p aria-live="polite"><strong>{urlForScene(active)}</strong><span>{scenes[active].summary}</span></p>
+        <label className="preview-visually-hidden" htmlFor="preview-scene-select">اختيار شاشة المعاينة</label>
+        <select id="preview-scene-select" className="preview-scene-select" value={active} onChange={event => setActive(Number(event.target.value))} aria-label="اختيار شاشة المعاينة">
+          {scenes.map((scene, index) => <option key={scene.title} value={index}>{String(index + 1).padStart(2, "0")} · {scene.title}</option>)}
+        </select>
+        <span className="preview-count" aria-live="polite">{active + 1}/{scenes.length}</span>
         <button type="button" className="preview-arrow" onClick={() => setActive(index => Math.min(scenes.length - 1, index + 1))} disabled={active === scenes.length - 1} aria-label="المشهد التالي">التالي</button>
+        <a className="preview-exit" href={`${regularUrl.pathname}${regularUrl.search}${regularUrl.hash}`} aria-label="فتح اللعبة العادية">اللعبة</a>
       </div>
     </header>
     <div className="preview-scene" key={active}>

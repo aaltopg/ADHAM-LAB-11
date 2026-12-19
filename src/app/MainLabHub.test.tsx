@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import MainLabHub, { getHubDestinationAction } from "./MainLabHub";
+import MainLabHub, { getChapterAction, getHubDestinationAction, getPrimaryHubAction } from "./MainLabHub";
 import type { HomeScreenProps } from "./HomeScreen";
 
 function makeProps(overrides: Partial<HomeScreenProps> = {}): HomeScreenProps {
@@ -39,6 +39,24 @@ describe("MainLabHub destination routing", () => {
     expect(props.onStudio).toHaveBeenCalledOnce();
   });
 
+  it("routes valid chapter choices to the existing chapter callback", () => {
+    const props = makeProps();
+    getChapterAction(3, props)?.();
+    expect(props.onChapter).toHaveBeenCalledWith(3);
+    expect(getChapterAction(-1, props)).toBeNull();
+    expect(getChapterAction(4, props)).toBeNull();
+  });
+
+  it("chooses start or resume based on the checkpoint", () => {
+    const fresh = makeProps();
+    getPrimaryHubAction(fresh)();
+    expect(fresh.onStart).toHaveBeenCalledOnce();
+    expect(fresh.onResume).not.toHaveBeenCalled();
+    const saved = makeProps({ hasCheckpoint: true });
+    getPrimaryHubAction(saved)();
+    expect(saved.onResume).toHaveBeenCalledOnce();
+    expect(saved.onStart).not.toHaveBeenCalled();
+  });
   it.each(["visual-vault", "logic-core", "birthday-11"] as const)("does not invent a callback for %s", (destination) => {
     expect(getHubDestinationAction(destination, makeProps())).toBeNull();
   });
@@ -61,5 +79,7 @@ describe("MainLabHub presentation", () => {
     expect(markup).toContain('alt="أدهم — المستكشف — متحمس"');
     expect(markup).toContain('aria-label="روبوت أدهم المساعد"');
     expect(markup).toContain("ابدأ المغامرة");
+    expect(markup).toContain('aria-label="إيقاف الصوت"');
+    expect(markup).toContain('aria-label="ملء الشاشة"');
   });
 });

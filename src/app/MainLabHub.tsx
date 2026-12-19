@@ -40,6 +40,15 @@ function readAchievementSnapshot(): AchievementSnapshot {
 
 const chapters = ["مغامرة البلورات", "ممر الرياح", "ورشة الضوء", "رسالة العائلة"] as const;
 
+export function getChapterAction(index: number, props: HomeScreenProps): (() => void) | null {
+  if (!Number.isInteger(index) || index < 0 || index >= chapters.length) return null;
+  return () => props.onChapter(index);
+}
+
+export function getPrimaryHubAction(props: HomeScreenProps): () => void {
+  return props.hasCheckpoint ? props.onResume : props.onStart;
+}
+
 export default function MainLabHub(props: HomeScreenProps) {
   const [snapshot, setSnapshot] = useState(readAchievementSnapshot);
   const [chapterDialogOpen, setChapterDialogOpen] = useState(false);
@@ -64,7 +73,7 @@ export default function MainLabHub(props: HomeScreenProps) {
   }, []);
 
   const runDestination = (destination: HubDestination) => getHubDestinationAction(destination, props)?.();
-  const startOrResume = props.hasCheckpoint ? props.onResume : props.onStart;
+  const startOrResume = getPrimaryHubAction(props);
 
   return <section className="main-lab-hub" aria-label="المعمل الرئيسي لأدهم">
     <div className="hub-atmosphere" aria-hidden="true">
@@ -81,6 +90,7 @@ export default function MainLabHub(props: HomeScreenProps) {
         <span className="hub-profile__badge">A11</span>
         <span><small>المستكشف والمخترع</small><strong>أدهم · 11</strong></span>
       </div>
+
 </div>
 </header>
 
@@ -92,6 +102,10 @@ export default function MainLabHub(props: HomeScreenProps) {
       </div>
 
       <section className="hub-hero-stage" aria-label="بطل المعمل">
+<div className="hub-control-bar">
+  <button type="button" className="hub-tool" data-sound-toggle onClick={props.onSound} aria-label={props.soundEnabled ? "إيقاف الصوت" : "تشغيل الصوت"} aria-pressed={props.soundEnabled}>{props.soundEnabled ? "♪ صوت" : "♪ صامت"}</button>
+  <button type="button" className="hub-tool" onClick={props.onFullscreen} aria-label={props.fullscreen ? "الخروج من ملء الشاشة" : "ملء الشاشة"} aria-pressed={props.fullscreen}>{props.fullscreen ? "↙ خروج" : "⛶ ملء"}</button>
+</div>
         <div className="hub-energy-platform" aria-hidden="true"><span /><span /><span /></div>
         <AdhamHeroCanvas mode="explorer" expression="excited" assetAvailable />
         <div className="hub-robot-anchor"><CompanionRobot message="جاهز يا أدهم؟" /></div>
@@ -129,9 +143,9 @@ export default function MainLabHub(props: HomeScreenProps) {
         <button type="button" className="hub-dock__item" onClick={() => runDestination("garage")}><span aria-hidden="true">⚙</span><small>الجراج</small></button>
         <button type="button" className="hub-dock__item" onClick={() => { chapterTrigger.current = document.activeElement as HTMLButtonElement; setChapterDialogOpen(true); }}><span aria-hidden="true">▤</span><small>الفصول</small></button>
         <button type="button" className="hub-dock__item" disabled aria-label="إنجازات — قريبًا"><span aria-hidden="true">★</span><small>الإنجازات</small></button>
-        <button type="button" className="hub-dock__item" disabled aria-label="عيد ميلاد 11 — قريبًا"><span aria-hidden="true">11</span><small>عيد ميلاد</small></button>
-<button type="button" className="hub-dock__item" data-sound-toggle onClick={props.onSound} aria-label={props.soundEnabled ? "إيقاف الصوت" : "تشغيل الصوت"} aria-pressed={props.soundEnabled}><span aria-hidden="true">♪</span><small>{props.soundEnabled ? "الصوت" : "صامت"}</small></button>
-<button type="button" className="hub-dock__item" onClick={props.onFullscreen} aria-label={props.fullscreen ? "الخروج من ملء الشاشة" : "ملء الشاشة"} aria-pressed={props.fullscreen}><span aria-hidden="true">⛶</span><small>{props.fullscreen ? "خروج" : "ملء"}</small></button>
+<button type="button" className="hub-dock__item" disabled aria-label="عيد ميلاد 11 — قريبًا"><span aria-hidden="true">11</span><small>عيد ميلاد</small></button>
+
+
       </nav>
     </div>
 
@@ -141,7 +155,7 @@ export default function MainLabHub(props: HomeScreenProps) {
       <section className="hub-chapter-dialog" role="dialog" aria-modal="true" aria-labelledby="hub-chapter-title" dir="rtl">
         <button type="button" className="hub-dialog-close" onClick={() => { setChapterDialogOpen(false); chapterTrigger.current?.focus(); }} aria-label="إغلاق">×</button>
         <span className="hub-kicker">اختر وجهتك</span><h2 id="hub-chapter-title">فصول المغامرة</h2>
-        <div className="hub-chapter-list">{chapters.map((chapter, index) => <button type="button" key={chapter} onClick={() => { setChapterDialogOpen(false); props.onChapter(index); }}>{`0${index + 1}`}<strong>{chapter}</strong><span aria-hidden="true">↗</span></button>)}</div>
+        <div className="hub-chapter-list">{chapters.map((chapter, index) => <button type="button" key={chapter} onClick={() => { setChapterDialogOpen(false); getChapterAction(index, props)?.(); }}>{`0${index + 1}`}<strong>{chapter}</strong><span aria-hidden="true">↗</span></button>)}</div>
       </section>
     </div>}
   </section>;

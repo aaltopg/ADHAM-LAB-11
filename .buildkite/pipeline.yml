@@ -1,0 +1,33 @@
+
+steps:
+  - label: "Static validation - v1.4.2"
+    command: |
+      pwsh -NoLogo -NoProfile -Command '
+        $ErrorActionPreference = "Stop"
+        $file = "setup-infrastructure-v1.4.2.ps1"
+        $expected = "D5F85CC7826E653EEFFC74291EB42BBEBCEF7FBA828474ECC824FDDA060855A2"
+
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+          throw "Script file not found."
+        }
+
+        $actual = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToUpperInvariant()
+        if ($actual -ne $expected) {
+          throw "SHA-256 mismatch."
+        }
+
+        Write-Output "PASS: SHA-256"
+
+        $tokens = $null
+        $errors = $null
+        [System.Management.Automation.Language.Parser]::ParseFile(
+          $file, [ref]$tokens, [ref]$errors
+        ) | Out-Null
+
+        if ($errors.Count -gt 0) {
+          $errors | ForEach-Object { Write-Error $_.Message }
+          exit 1
+        }
+
+        Write-Output "PASS: PowerShell syntax"
+      '
