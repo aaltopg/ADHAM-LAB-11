@@ -80,8 +80,8 @@ describe("MainLabHub presentation", () => {
   it("marks unsupported destinations unavailable and exposes accessible hero and robot", () => {
     const markup = renderToStaticMarkup(<MainLabHub {...makeProps()} />);
     expect(markup).not.toContain("<main");
-    expect(markup).toContain('aria-label="Visual Vault — قريبًا"');
-    expect(markup).toContain('aria-label="Logic Core — قريبًا"');
+    expect(markup).toContain('aria-label="Visual Vault — قريبًا / الخزنة البصرية — قريبًا"');
+    expect(markup).toContain('aria-label="Logic Core — قريبًا / نواة المنطق — قريبًا"');
     expect(markup).toContain('alt="أدهم — المستكشف — متحمس"');
     expect(markup).toContain('aria-label="روبوت أدهم المساعد"');
     expect(markup).toContain("ابدأ المغامرة");
