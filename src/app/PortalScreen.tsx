@@ -69,6 +69,7 @@ const recordingLines = portals.flatMap((portal, index) => [
 
 type Props = {
   initial: PortalIndex | null;
+  previewOnly?: boolean;
   onBack: () => void;
   onEnter: (index: PortalIndex, choice: number) => void;
   onMissionChange: (index: PortalIndex | null) => void;
@@ -84,29 +85,29 @@ function textAt(index: PortalIndex, step: number, choice: number | null) {
     : step === 3 && choice !== null ? portal.choices[choice].reply : portal.ending;
 }
 
-export default function PortalScreen({ initial, onBack, onEnter, onMissionChange, musicEnabled, onMusicToggle, musicVolume, onMusicVolumeChange }: Props) {
+export default function PortalScreen({ initial, previewOnly = false, onBack, onEnter, onMissionChange, musicEnabled, onMusicToggle, musicVolume, onMusicVolumeChange }: Props) {
   const [selected, setSelected] = useState<PortalIndex | null>(initial);
   const [step, setStep] = useState(0);
   const [choice, setChoice] = useState<number | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
-  const [saved, setSaved] = useState(loadPortalProgress);
+  const [saved, setSaved] = useState(previewOnly ? null : loadPortalProgress);
   const [recap, setRecap] = useState(false);
   const [reflection, setReflection] = useState<number | null>(null);
   const [bookmarkMessage, setBookmarkMessage] = useState("");
   const [largeText, setLargeText] = useState(false);
   const [discussion, setDiscussion] = useState(false);
-  const narrator = useNarrator(recordingLines);
+  const narrator = useNarrator(previewOnly ? undefined : recordingLines, previewOnly);
   const activePanel = useRef<HTMLDivElement>(null);
   const portal = selected === null ? null : portals[selected];
   const currentText = selected === null ? "" : textAt(selected, step, choice);
 
   useEffect(() => {
-    if (initial !== null) narrator.speak(portals[initial].opening);
-  }, [initial]);
+    if (!previewOnly && initial !== null) narrator.speak(portals[initial].opening);
+  }, [initial, previewOnly]);
 
   useEffect(() => {
-    if (selected !== null) savePortalProgress({ portal: selected, step, choice });
-  }, [selected, step, choice]);
+    if (!previewOnly && selected !== null) savePortalProgress({ portal: selected, step, choice });
+  }, [previewOnly, selected, step, choice]);
 
   useEffect(() => {
     if (step > 0) activePanel.current?.scrollIntoView({
@@ -154,7 +155,7 @@ export default function PortalScreen({ initial, onBack, onEnter, onMissionChange
     setDetailOpen(false);
     onMissionChange(null);
     narrator.stop();
-    setSaved(loadPortalProgress());
+    if (!previewOnly) setSaved(loadPortalProgress());
     setSelected(null); setStep(0); setChoice(null);
   };
   const resume = () => {
@@ -206,8 +207,8 @@ export default function PortalScreen({ initial, onBack, onEnter, onMissionChange
       <div className="portal-story-content">
         <div className="narrator-tools">
           <span className="eyebrow" role="progressbar" aria-label="تقدم الحكاية" aria-valuemin={1} aria-valuemax={5} aria-valuenow={step + 1} aria-valuetext={`الجزء ${step + 1} من 5`}>الراوي · الجزء {step + 1} من 5</span>
-          {selected === 0 && <button className="home-tool" aria-pressed={musicEnabled} onClick={onMusicToggle}>{musicEnabled ? "♫ الموسيقى مفعّلة" : "♫ الموسيقى مكتومة"}</button>}
-          {selected === 0 && <MusicVolume value={musicVolume} onChange={onMusicVolumeChange} />}
+          {selected === 0 && !previewOnly && <button className="home-tool" aria-pressed={musicEnabled} onClick={onMusicToggle}>{musicEnabled ? "♫ الموسيقى مفعّلة" : "♫ الموسيقى مكتومة"}</button>}
+          {selected === 0 && !previewOnly && <MusicVolume value={musicVolume} onChange={onMusicVolumeChange} />}
           {narrator.available && <>
             <button className="home-tool" aria-pressed={narrator.enabled} onClick={() => narrator.toggle(currentText)}>{narrator.enabled ? "♪ الصوت مفعّل" : "♪ تشغيل الراوي"}</button>
             {(narrator.status === "speaking" || narrator.status === "paused") && <button className="home-tool" aria-label={narrator.status === "paused" ? "استكمل صوت الراوي" : "أوقف صوت الراوي مؤقتًا"} onClick={narrator.pauseOrResume}>{narrator.status === "paused" ? "▶ استكمل الصوت" : "Ⅱ إيقاف مؤقت"}</button>}
@@ -231,8 +232,11 @@ export default function PortalScreen({ initial, onBack, onEnter, onMissionChange
         </details>
         <button className="home-tool" onClick={() => {
           try {
-            localStorage.setItem("adham-comic-bookmark-" + selected, JSON.stringify({ step, choice }));
-            setBookmarkMessage("اتحفظت علامة عند الجزء الحالي.");
+            if (previewOnly) setBookmarkMessage("علامات الحكاية لا تُحفظ في وضع المعاينة.");
+            else {
+              localStorage.setItem("adham-comic-bookmark-" + selected, JSON.stringify({ step, choice }));
+              setBookmarkMessage("اتحفظت علامة عند الجزء الحالي.");
+            }
           } catch { setBookmarkMessage("تعذر حفظ العلامة على الجهاز."); }
         }}>⚑ احفظ علامة هنا</button>
         <button className="home-tool" onClick={() => {
@@ -289,7 +293,7 @@ export default function PortalScreen({ initial, onBack, onEnter, onMissionChange
           {step === 4 && <button className="secondary-action" onClick={reread}>↻ اقرأ الحكاية من البداية</button>}
           {step === 4 && <button className="secondary-action" onClick={revisitChoice}>جرّب اختيارًا آخر</button>}
           {step === 2 ? portal.choices.map((option, index) => <button className="story-action" key={option.label} onClick={() => choose(index)}>{option.label}</button>)
-            : step === 4 ? <button className="story-action" onClick={() => { narrator.stop(); clearPortalProgress(); onEnter(selected!, choice ?? 0); }}>ابدأ التحدّي ▶</button>
+            : step === 4 ? <button className="story-action" onClick={() => { narrator.stop(); if (!previewOnly) clearPortalProgress(); onEnter(selected!, choice ?? 0); }}>ابدأ التحدّي ▶</button>
             : <button className="story-action" aria-label="انتقل إلى الجزء التالي" onClick={next}>كمّل الحكاية ←</button>}
         </div>
         {step === 4 && <section aria-label="تأمل في الحكاية" className="narrator-note">

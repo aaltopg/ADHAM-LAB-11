@@ -113,8 +113,8 @@ function readDream(): Dream | null {
   } catch { return null; }
 }
 
-export default function CarGarage({ onBack }: { onBack: () => void }) {
-  const narrator = useNarrator();
+export default function CarGarage({ onBack, previewOnly = false }: { onBack: () => void; previewOnly?: boolean }) {
+  const narrator = useNarrator(undefined, previewOnly);
   const [dream, setDream] = useState<Dream | null>(readDream);
   const [mode, setMode] = useState<"garage" | "quiz" | "result" | "memory">("garage");
   const [round, setRound] = useState(0);
@@ -147,7 +147,7 @@ export default function CarGarage({ onBack }: { onBack: () => void }) {
     || (brandFilter === "found" ? knownBrands.includes(brand.id) : !knownBrands.includes(brand.id)));
   const chooseDream = (car: Dream) => {
     setDream(car);
-    try { localStorage.setItem("adham-dream-car", car); } catch { /* Optional local save. */ }
+    if (!previewOnly) try { localStorage.setItem("adham-dream-car", car); } catch { /* Optional local save. */ }
     narrator.speak(car === "lanos" ? "اخترت شيفروليه لانوس، العربية اللي بتفكرك بجدو محمد." : "اخترت ميتسوبيشي لانسر بومة، العربية اللي بتفكرك بجدو سيد.", true);
   };
   const startQuiz = () => { narrator.stop(); setAlbumBrand(null); setOrder(shuffledBrands()); setOptionOrder(shuffledBrands()); setRound(0); setMistakes(0); setFeedback(""); setShowHint(false); setAnswered(false); setMode("quiz"); };
@@ -159,7 +159,7 @@ export default function CarGarage({ onBack }: { onBack: () => void }) {
       setKnownBrands(previous => {
         if (previous.includes(target)) return previous;
         const nextKnown = [...previous, target];
-        try { localStorage.setItem("adham-garage-known-brands", JSON.stringify(nextKnown)); } catch { /* Optional local save. */ }
+        if (!previewOnly) try { localStorage.setItem("adham-garage-known-brands", JSON.stringify(nextKnown)); } catch { /* Optional local save. */ }
         return nextKnown;
       });
     }
@@ -170,7 +170,7 @@ export default function CarGarage({ onBack }: { onBack: () => void }) {
       const score = Math.max(0, order.length - mistakes);
       setBestScore(previous => {
         const nextBest = Math.max(previous, score);
-        try { localStorage.setItem("adham-garage-best-score", String(nextBest)); } catch { /* Optional local save. */ }
+        if (!previewOnly) try { localStorage.setItem("adham-garage-best-score", String(nextBest)); } catch { /* Optional local save. */ }
         return nextBest;
       });
       setMode("result");
@@ -181,6 +181,7 @@ export default function CarGarage({ onBack }: { onBack: () => void }) {
       <div><span className="eyebrow" dir="ltr">ADHAM LAB 11 · CAR GARAGE</span><h1>جراج أدهم</h1></div>
       <button className="home-tool" onClick={mode === "garage" ? onBack : () => setMode("garage")}>← {mode === "garage" ? "القائمة" : "الجراج"}</button>
     </header>
+    {previewOnly && <p className="preview-only-note" role="status">وضع معاينة: اختياراتك هنا مؤقتة ومش هتغيّر الحفظ الحقيقي.</p>}
     {mode === "garage" && <>
       <p>يا أدهم، وأنت ماشي في الشارع بتعرف علامات العربيات من أول نظرة. ولما تكبر، نفسك في عربية تفكّرك بجدو محمد أو جدو سيد. اختار عربية أحلامك.</p>
       {narrator.available && <button className="secondary-action" onClick={() => narrator.speak("يا أدهم، وأنت ماشي في الشارع بتعرف علامات العربيات من أول نظرة. ولما تكبر، نفسك في عربية تفكّرك بجدو محمد أو جدو سيد. اختار عربية أحلامك.", true)}>♪ اسمع حكاية الجراج</button>}
@@ -194,7 +195,7 @@ export default function CarGarage({ onBack }: { onBack: () => void }) {
       </div>
       <fieldset className="garage-colors"><legend>لون عربيات أحلامك</legend>
         {carColors.map((color, i) => <button key={color.name} aria-pressed={colorIndex === i} onClick={() => {
-          setColorIndex(i); try { localStorage.setItem("adham-garage-color", String(i)); } catch { /* Optional local preference. */ }
+          setColorIndex(i); if (!previewOnly) try { localStorage.setItem("adham-garage-color", String(i)); } catch { /* Optional local preference. */ }
         }}><span style={{ background: color.mid }} aria-hidden="true" />{color.name}</button>)}
       </fieldset>
       <details className="garage-comparison"><summary>قارن عربية جدو محمد وعربية جدو سيد</summary>

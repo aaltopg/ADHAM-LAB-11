@@ -1,4 +1,4 @@
-import { lazy, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { updateBestShards } from "../game/rules";
 import type { AdhamScene, AdhamSceneSnapshot } from "../game/scenes/AdhamScene";
 import { loadProgress, saveProgress, loadCheckpoint, saveCheckpoint, clearCheckpoint, subscribeCheckpoint, type GameProgress, type AdventureCheckpoint, type AdventureScreen } from "../storage/progress";
@@ -19,12 +19,13 @@ import { useAdventureMusic } from "./useAdventureMusic";
 import MusicVolume from "./MusicVolume";
 const CarGarage = lazy(() => import("./CarGarage"));
 const CreatorStudio = lazy(() => import("./CreatorStudio"));
+const VisualPreviewHub = lazy(() => import("./VisualPreviewHub"));
 
 const EMPTY_PROGRESS: GameProgress = { bestShards: 0, completed: false };
 type Screen = "intro" | "portals" | "garage" | "studio" | AdventureScreen;
 type LockableScreenOrientation = ScreenOrientation & { lock?: (orientation: "portrait") => Promise<void> };
 
-export default function App() {
+function GameApp() {
   const sound = useGameSound();
   const music = useAdventureMusic();
   const hostRef = useRef<HTMLDivElement>(null);
@@ -410,4 +411,11 @@ export default function App() {
     {screen === "playing" && <button className="finish-adventure" onClick={finishAdventure}>اذهب إلى رسالة بابا وماما</button>}
     {screen !== "intro" && screen !== "portals" && screen !== "garage" && screen !== "studio" && <footer><span>ENGINEERED WITH LOVE BY DAD. ❤️</span><small>BEST RUN: {progress.bestShards}/10</small></footer>}
   </main>;
+}
+
+export default function App() {
+  if (new URLSearchParams(window.location.search).get("preview") === "1") {
+    return <Suspense fallback={<main className="shell"><p role="status" dir="rtl">جاري تجهيز شريط المعاينة…</p></main>}><VisualPreviewHub /></Suspense>;
+  }
+  return <GameApp />;
 }

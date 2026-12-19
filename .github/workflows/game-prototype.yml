@@ -12,7 +12,7 @@ on:
       - "tsconfig*.json"
       - ".github/workflows/game-prototype.yml"
   push:
-    branches: ["feat/game-prototype-foundation"]
+    branches: ["feat/game-prototype-foundation", "feat/visual-lab-hub"]
     paths:
       - "package.json"
       - "package-lock.json"
