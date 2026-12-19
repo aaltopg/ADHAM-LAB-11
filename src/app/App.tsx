@@ -16,6 +16,8 @@ import HomeScreen from "./HomeScreen";
 import type { PortalIndex } from "./PortalScreen";
 const PortalScreen = lazy(() => import("./PortalScreen"));
 import { useAdventureMusic } from "./useAdventureMusic";
+import FirstLaunchCinematic from "./FirstLaunchCinematic";
+import { isPreviewModeEnabled } from "./previewGuard";
 import MusicVolume from "./MusicVolume";
 const CarGarage = lazy(() => import("./CarGarage"));
 const CreatorStudio = lazy(() => import("./CreatorStudio"));
@@ -411,12 +413,13 @@ function GameApp() {
     {screen === "playing" && <section className="hud"><div><span>PERSONAL BEST</span><strong>{progress.bestShards} / 10</strong></div><div><span>LEVEL STATUS</span><strong>{progress.completed ? "GATE OPENED" : "COLLECT 10 SHARDS"}</strong></div><div><span>SAVE STATUS</span><strong>{saveAvailable ? "LOCAL SAVE READY" : "SAVE PENDING"}</strong>{retryAvailable && <button className="retry-save" onClick={retrySave}>RETRY SAVE</button>}</div></section>}
     {screen === "playing" && <TouchControls onHold={hold} />}
     {screen === "playing" && <button className="finish-adventure" onClick={finishAdventure}>اذهب إلى رسالة بابا وماما</button>}
+    <FirstLaunchCinematic />
     {screen !== "intro" && screen !== "portals" && screen !== "garage" && screen !== "studio" && <footer><span>ENGINEERED WITH LOVE BY DAD. ❤️</span><small>BEST RUN: {progress.bestShards}/10</small></footer>}
   </main>;
 }
 
 export default function App() {
-  if (new URLSearchParams(window.location.search).get("preview") === "1") {
+  if (isPreviewModeEnabled()) {
     return <Suspense fallback={<main className="shell"><p role="status" dir="rtl">جاري تجهيز شريط المعاينة…</p></main>}><VisualPreviewHub /></Suspense>;
   }
   return <GameApp />;
