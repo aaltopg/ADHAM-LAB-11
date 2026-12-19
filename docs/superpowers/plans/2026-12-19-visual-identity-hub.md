@@ -75,6 +75,9 @@
 - [ ] Record asset provenance and any art items still pending.
 - [ ] Leave branch unmerged and do not deploy. Create a Draft PR only after the quality gate passes.
 
+- Dropbox source discovery (2026-12-19): the approved visual assets are present under `/ADHAM LAB 11 — PRODUCTION HUB/03 — VISUAL ASSETS/`. Candidate master/reference files include `A AltopG - Character_reference_sheet_for_boy_c2ee7969_2K.jpg` and `A AltopG - Adham Lab 11_ Young Explorer Reference Sheet.png`; do not assume these are interchangeable. Two Gallery source files were found: `A AltopG - Gallery_1797512094919.jpg` and `A AltopG - Gallery_28.jpg`. Project owner confirms the concept board is the nine-screen board and the master reference sheet is the intended Adham identity source. The Dropbox connector can preview and generate temporary download links, but the current GitHub connector only writes UTF-8/base64 blobs and no binary-transfer bridge is available in this execution environment; archival into `docs/DESIGN/` remains pending a verified binary transfer. Do not substitute the older portrait.
+- Task 1 progress: `src/styles/visual-identity.css` created and imported from `src/main.tsx` (commits `7e5474d`, `3f99acd`). Local font files were not found in Dropbox; typography currently defines Lalezar/Cairo-first font stacks with system fallbacks, so licensed local font bundling remains pending. No local typecheck/test/build was run in this session.
+
 ## Execution Notes
 - The project owner confirms the Master Character Reference Sheet is approved and final. The file itself was not returned by the connected Dropbox search or available as a current-session attachment at execution start. This is an asset-availability blocker only for the exact character-sheet archival and derived art generation, not for the UI architecture.
 - No changes to Phaser scene mechanics are part of this P0 package.
