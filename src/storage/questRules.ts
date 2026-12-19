@@ -53,10 +53,11 @@ export function isDailyQuestState(value: unknown): value is DailyQuestState {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const state = value as Record<string, unknown>;
   if (typeof state.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(state.date)) return false;
-  if (!Number.isSafeInteger(state.shardBalance) || (state.shardBalance as number) < 0 || !Array.isArray(state.quests)) return false;
-  if (state.quests.length !== QUEST_DEFINITIONS.length) return false;
+  const quests = state.quests;
+  if (!Number.isSafeInteger(state.shardBalance) || (state.shardBalance as number) < 0 || !Array.isArray(quests)) return false;
+  if (quests.length !== QUEST_DEFINITIONS.length) return false;
   return QUEST_DEFINITIONS.every(definition => {
-    const quest = state.quests.find((item: unknown) => !!item && typeof item === "object" && (item as Record<string, unknown>).id === definition.id) as Record<string, unknown> | undefined;
+    const quest = quests.find((item: unknown) => !!item && typeof item === "object" && (item as Record<string, unknown>).id === definition.id) as Record<string, unknown> | undefined;
     return !!quest
       && quest.title === definition.title
       && quest.description === definition.description
