@@ -15,6 +15,7 @@ function makeProps(overrides: Partial<HomeScreenProps> = {}): HomeScreenProps {
     onPortals: vi.fn(),
     onGarage: vi.fn(),
     onStudio: vi.fn(),
+    onBirthday: vi.fn(),
     onChapter: vi.fn(),
     ...overrides,
   };
@@ -57,7 +58,12 @@ describe("MainLabHub destination routing", () => {
     expect(saved.onResume).toHaveBeenCalledOnce();
     expect(saved.onStart).not.toHaveBeenCalled();
   });
-  it.each(["visual-vault", "logic-core", "birthday-11"] as const)("does not invent a callback for %s", (destination) => {
+  it("routes Birthday 11 to the birthday stage", () => {
+    const props = makeProps();
+    getHubDestinationAction("birthday-11", props)?.();
+    expect(props.onBirthday).toHaveBeenCalledOnce();
+  });
+  it.each(["visual-vault", "logic-core"] as const)("does not invent a callback for %s", (destination) => {
     expect(getHubDestinationAction(destination, makeProps())).toBeNull();
   });
 });

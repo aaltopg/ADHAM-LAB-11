@@ -27,6 +27,7 @@ export type HomeScreenProps = {
   onPortals: () => void;
   onGarage: () => void;
   onStudio: () => void;
+  onBirthday: () => void;
   onChapter: (index: number) => void;
 };
 

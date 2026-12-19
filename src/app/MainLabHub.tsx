@@ -11,9 +11,9 @@ export function getHubDestinationAction(destination: HubDestination, props: Home
     case "secret-missions": return props.onPortals;
     case "garage": return props.onGarage;
     case "color-forge": return props.onStudio;
+    case "birthday-11": return props.onBirthday;
     case "visual-vault":
-    case "logic-core":
-    case "birthday-11": return null;
+    case "logic-core": return null;
   }
 }
 
@@ -143,7 +143,7 @@ export default function MainLabHub(props: HomeScreenProps) {
         <button type="button" className="hub-dock__item" onClick={() => runDestination("garage")}><span aria-hidden="true">⚙</span><small>الجراج</small></button>
         <button type="button" className="hub-dock__item" onClick={() => { chapterTrigger.current = document.activeElement as HTMLButtonElement; setChapterDialogOpen(true); }}><span aria-hidden="true">▤</span><small>الفصول</small></button>
         <button type="button" className="hub-dock__item" disabled aria-label="إنجازات — قريبًا"><span aria-hidden="true">★</span><small>الإنجازات</small></button>
-<button type="button" className="hub-dock__item" disabled aria-label="عيد ميلاد 11 — قريبًا"><span aria-hidden="true">11</span><small>عيد ميلاد</small></button>
+<button type="button" className="hub-dock__item hub-dock__item--birthday" onClick={() => runDestination("birthday-11")} aria-label="فتح مرحلة عيد ميلاد 11"><span aria-hidden="true">11</span><small>عيد ميلاد</small></button>
 
 
       </nav>

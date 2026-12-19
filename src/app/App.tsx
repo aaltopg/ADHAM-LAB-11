@@ -21,9 +21,10 @@ const CarGarage = lazy(() => import("./CarGarage"));
 const CreatorStudio = lazy(() => import("./CreatorStudio"));
 const CircuitPuzzleMiniGame = lazy(() => import("./CircuitPuzzleMiniGame"));
 const VisualPreviewHub = lazy(() => import("./VisualPreviewHub"));
+const BirthdayStage = lazy(() => import("./BirthdayStage"));
 
 const EMPTY_PROGRESS: GameProgress = { bestShards: 0, completed: false };
-type Screen = "intro" | "portals" | "garage" | "studio" | AdventureScreen;
+type Screen = "intro" | "portals" | "garage" | "studio" | "birthday" | AdventureScreen;
 type LockableScreenOrientation = ScreenOrientation & { lock?: (orientation: "portrait") => Promise<void> };
 
 function GameApp() {
@@ -142,7 +143,7 @@ function GameApp() {
   }, []);
 
   useEffect(() => {
-    if (screen === "intro" || screen === "portals" || screen === "garage" || screen === "studio") return;
+    if (screen === "intro" || screen === "portals" || screen === "garage" || screen === "studio" || screen === "birthday") return;
     let active = true;
     const next: AdventureCheckpoint = {
       screen, nodeId: storyNode.id, strengthBadge, windRoute, bridgeApproach,
@@ -366,7 +367,7 @@ function GameApp() {
     const button = target.closest("button");
     if (button && !button.disabled && !button.hasAttribute("data-sound-toggle")) sound.play("tap");
   }}>
-    {screen !== "intro" && screen !== "portals" && screen !== "garage" && screen !== "studio" && <header className="topbar">
+    {screen !== "intro" && screen !== "portals" && screen !== "garage" && screen !== "studio" && screen !== "birthday" && <header className="topbar">
       <div><span className="eyebrow">A BIRTHDAY QUEST</span><h1>ADHAM <b>LAB 11</b></h1></div>
       <div className="header-actions">
         <button className="fullscreen-toggle" onClick={() => setScreen("intro")} aria-label="العودة للقائمة الرئيسية">⌂ القائمة</button>
@@ -377,7 +378,7 @@ function GameApp() {
       </div>
       {screen === "playing" && <div className="score"><span>ENERGY SHARDS</span><strong>{shards.toString().padStart(2, "0")} <i>◆</i></strong></div>}
     </header>}
-    {screen !== "intro" && screen !== "portals" && screen !== "garage" && screen !== "studio" && <ChapterProgress screen={screen} />}
+    {screen !== "intro" && screen !== "portals" && screen !== "garage" && screen !== "studio" && screen !== "birthday" && <ChapterProgress screen={screen} />}
     {fullscreenMessage && <p className="fullscreen-message" role="status" dir="rtl">{fullscreenMessage}</p>}
     {screen === "intro" && <MainLabHub
       hasCheckpoint={Boolean(checkpoint)}
@@ -390,6 +391,7 @@ function GameApp() {
       onPortals={openPortals}
       onGarage={() => setScreen("garage")}
       onStudio={() => setScreen("studio")}
+      onBirthday={() => setScreen("birthday")}
       onChapter={openChapter}
     />}
     {screen === "portals" && <LazyFeature><PortalScreen initial={portalInitial} onBack={() => { music.stop(); setScreen("intro"); }} onEnter={enterPortal}
@@ -397,6 +399,7 @@ function GameApp() {
       musicEnabled={music.enabled} onMusicToggle={music.toggle} musicVolume={music.volume} onMusicVolumeChange={music.changeVolume} /></LazyFeature>}
     {screen === "garage" && <LazyFeature><CarGarage onBack={() => setScreen("intro")} /></LazyFeature>}
     {screen === "studio" && <LazyFeature><CreatorStudio onBack={() => setScreen("intro")} /></LazyFeature>}
+    {screen === "birthday" && <LazyFeature><BirthdayStage onBack={() => setScreen("intro")} /></LazyFeature>}
     {checkpointError && <p className="fullscreen-message" role="status" dir="rtl">تعذر حفظ المرحلة على هذا الجهاز. تقدر تكمّل اللعب الآن.</p>}
     {screen === "story" && <section className="story-card" dir="rtl"><span className="eyebrow">ADHAM LAB 11 · حكايتك</span><SceneBackdrop scene={storyNode.id === "shared" ? "wadi" : "lab"} /><h2>{storyNode.title}</h2><p>{storyNode.dialogue}</p>{storyNode.id === "shared" && strengthBadge && <div className="strength-badge" role="status">✦ شارة قوتك: {strengthBadge}</div>}{storyNode.choices?.length ? <div className="story-choices">{storyNode.choices.map((choice) => <button className="story-action" key={choice.id} onClick={() => continueStory(choice.id)}>{choice.label}</button>)}</div> : <button className="story-action" onClick={() => continueStory()}>كمّل المغامرة</button>}</section>}
     <section className={`game-frame ${screen === "playing" ? "active" : "inactive"}`} aria-label="Playable game area" aria-hidden={screen !== "playing"}><div className="game-host" ref={hostRef} /><div className="loading" hidden={ready || gameLoadError}>INITIALIZING THE LAB…</div>{gameLoadError && screen === "playing" && <div className="loading game-error" role="alert" dir="rtl"><p>تعذر تحميل اللعبة. جرّب مرة أخرى.</p><button className="story-action" onClick={() => setGameAttempt((attempt) => attempt + 1)}>حاول مجددًا</button></div>}</section>
@@ -411,7 +414,7 @@ function GameApp() {
     {screen === "playing" && <section className="hud"><div><span>PERSONAL BEST</span><strong>{progress.bestShards} / 10</strong></div><div><span>LEVEL STATUS</span><strong>{progress.completed ? "GATE OPENED" : "COLLECT 10 SHARDS"}</strong></div><div><span>SAVE STATUS</span><strong>{saveAvailable ? "LOCAL SAVE READY" : "SAVE PENDING"}</strong>{retryAvailable && <button className="retry-save" onClick={retrySave}>RETRY SAVE</button>}</div></section>}
     {screen === "playing" && <TouchControls onHold={hold} />}
     {screen === "playing" && <button className="finish-adventure" onClick={finishAdventure}>اذهب إلى رسالة بابا وماما</button>}
-    {screen !== "intro" && screen !== "portals" && screen !== "garage" && screen !== "studio" && <footer><span>ENGINEERED WITH LOVE BY DAD. ❤️</span><small>BEST RUN: {progress.bestShards}/10</small></footer>}
+    {screen !== "intro" && screen !== "portals" && screen !== "garage" && screen !== "studio" && screen !== "birthday" && <footer><span>ENGINEERED WITH LOVE BY DAD. ❤️</span><small>BEST RUN: {progress.bestShards}/10</small></footer>}
   </main>;
 }
 

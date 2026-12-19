@@ -138,6 +138,7 @@ export default function VisualPreviewHub() {
       onPortals={() => setActive(1)}
       onGarage={() => { setFinaleView("garage"); setActive(9); }}
       onStudio={() => { setFinaleView("studio"); setActive(9); }}
+      onBirthday={() => setActive(0)}
       onChapter={startFromHomeChapter}
     />;
 
