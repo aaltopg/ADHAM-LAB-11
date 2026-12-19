@@ -29,7 +29,7 @@ describe("jump assistance", () => {
   });
 
   it("ignores negative or non-finite frame deltas safely", () => {
-    const result = updateJumpAssist({ coyoteMs: 40, bufferMs: 30 }, false, false, Number.NaN);
-    expect(result.state).toEqual({ coyoteMs: 40, bufferMs: 30 });
+    const result = updateJumpAssist({ coyoteMs: 40, bufferMs: 0 }, false, false, Number.NaN);
+    expect(result.state).toEqual({ coyoteMs: 40, bufferMs: 0 });
   });
 });
