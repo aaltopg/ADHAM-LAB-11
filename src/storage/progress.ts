@@ -1,7 +1,7 @@
 import { openDB } from "idb";
 
 export type GameProgress = { bestShards: number; completed: boolean };
-export type AdventureScreen = "story" | "playing" | "mini-game" | "wind-intro" | "wind-game" | "bridge-intro" | "bridge-game" | "memory-game" | "ending";
+export type AdventureScreen = "story" | "playing" | "mini-game" | "circuit-game" | "wind-intro" | "wind-game" | "bridge-intro" | "bridge-game" | "memory-game" | "ending";
 export type AdventureCheckpoint = {
   screen: AdventureScreen;
   nodeId: string;
@@ -11,7 +11,7 @@ export type AdventureCheckpoint = {
   savedAt?: number;
 };
 
-const CHECKPOINT_SCREENS: readonly string[] = ["story", "playing", "mini-game", "wind-intro", "wind-game", "bridge-intro", "bridge-game", "memory-game", "ending"];
+const CHECKPOINT_SCREENS: readonly string[] = ["story", "playing", "mini-game", "circuit-game", "wind-intro", "wind-game", "bridge-intro", "bridge-game", "memory-game", "ending"];
 let checkpointWrites: Promise<void> = Promise.resolve();
 export type ProgressLoadResult =
   | { status: "ok"; progress: GameProgress }
