@@ -56,8 +56,8 @@ function Eyes({ animal }: { animal: AnimalId }) {
   </g>;
 }
 
-export default function CreatorStudio({ onBack }: { onBack: () => void }) {
-  const narrator = useNarrator();
+export default function CreatorStudio({ onBack, previewOnly = false }: { onBack: () => void; previewOnly?: boolean }) {
+  const narrator = useNarrator(undefined, previewOnly);
   const [studio, setStudio] = useState<Studio>(readStudio);
   const [tab, setTab] = useState<Tab>("paint");
   const [animal, setAnimal] = useState<AnimalId>("dolphin");
@@ -78,21 +78,22 @@ export default function CreatorStudio({ onBack }: { onBack: () => void }) {
   };
   const undoIndex = history.map(h => h.area === tab && (h.area !== "paint" || h.animal === animal)).lastIndexOf(true);
   useEffect(() => {
-    if (studio === initialStudio.current) return;
+    if (previewOnly || studio === initialStudio.current) return;
     setSaveStatus("pending");
     const timer = window.setTimeout(() => {
       try { localStorage.setItem(storageKey, JSON.stringify(studio)); setSaveStatus("saved"); }
       catch { setSaveStatus("error"); }
     }, 600);
     return () => window.clearTimeout(timer);
-  }, [studio]);
+  }, [previewOnly, studio]);
   useEffect(() => {
+    if (previewOnly) return;
     const flushSave = () => {
       try { localStorage.setItem(storageKey, JSON.stringify(studio)); } catch { /* Keep the editor usable if storage is full. */ }
     };
     window.addEventListener("pagehide", flushSave);
     return () => window.removeEventListener("pagehide", flushSave);
-  }, [studio]);
+  }, [previewOnly, studio]);
   useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && (tab === "paint" || tab === "blocks")) {
@@ -108,7 +109,7 @@ export default function CreatorStudio({ onBack }: { onBack: () => void }) {
     return () => window.removeEventListener("keydown", onShortcut);
   }, [history, tab, undoIndex]);
   const saveOnExit = () => {
-    try { localStorage.setItem(storageKey, JSON.stringify(studio)); } catch { /* Storage may be unavailable. */ }
+    if (!previewOnly) try { localStorage.setItem(storageKey, JSON.stringify(studio)); } catch { /* Storage may be unavailable. */ }
     narrator.stop(); onBack();
   };
   const changeArt = (art: Art) => setStudio(s => ({ ...s, art: { ...s.art, [animal]: art } }));
@@ -153,11 +154,12 @@ export default function CreatorStudio({ onBack }: { onBack: () => void }) {
     setHistory(h => h.filter((_, i) => i !== undoIndex)); setMessage("");
   };
   const save = () => {
+    if (previewOnly) { setMessage("المعاينة مؤقتة؛ مش هنحفظ التعديلات على الجهاز."); return; }
     try { localStorage.setItem(storageKey, JSON.stringify(studio)); setSaveStatus("saved"); setMessage("اتحفظت رسوماتك ومكعباتك على الجهاز ده."); }
     catch { setSaveStatus("error"); setMessage("تعذر الحفظ على الجهاز. جرّب السماح بالتخزين في المتصفح."); }
   };
   const restoreBackup = async (file?: File) => {
-    if (!file) return;
+    if (!file || previewOnly) return;
     try {
       const raw = await readStudioBackup(file);
       if (!raw || typeof raw !== "object" || !Object.hasOwn(raw, "art") || !Object.hasOwn(raw, "blocks")) {
@@ -178,6 +180,7 @@ export default function CreatorStudio({ onBack }: { onBack: () => void }) {
   const palette = <div className="studio-options" aria-label="لوحة الألوان">{studioColors.map((c, i) => <button key={c} className="studio-swatch" style={{ background: c }} aria-label={["أحمر", "برتقالي", "أصفر", "أخضر", "سماوي", "أزرق", "بنفسجي", "وردي", "أبيض", "كحلي"][i]} aria-pressed={color === c} onClick={() => setColor(c)} />)}</div>;
   return <section className="creator-studio" dir="rtl">
     <header><button onClick={saveOnExit}>رجوع للقائمة</button><div><small>ADHAM LAB 11</small><h2>استوديو أدهم</h2></div></header>
+    {previewOnly && <p className="preview-only-note" role="status">وضع معاينة: تغييرات الرسم والمكعبات مؤقتة ومش هتغيّر الحفظ الحقيقي.</p>}
     <p>ارسم وركّب واكتشف الألوان زي بابا المصمم.</p>
     <nav className="studio-options" aria-label="أنشطة الاستوديو">
       {([["paint", "مرسم الحيوانات"], ["signs", "ذاكرة اللافتات"], ["blocks", "مكعباتي"], ["gallery", "معرضي"], ["colors", "مختبر الألوان"], ["memory", "ارسم من الذاكرة"]] as const).map(([id, label]) => <button key={id} aria-pressed={tab === id} onClick={() => { narrator.stop(); setTab(id); setMessage(""); }}>{label}</button>)}
@@ -186,11 +189,11 @@ export default function CreatorStudio({ onBack }: { onBack: () => void }) {
       {narrator.available && <button onClick={() => narrator.speak("اختار نشاط. لوّن حيوان أو ارسم بالفرشاة. جرّب تفتكر اللافتات، أو ابنِ شكل بالمكعبات. أعمالك بتتحفظ على الجهاز.")}>🔊 اسمع تعليمات الاستوديو</button>}
       {narrator.status === "speaking" && <button onClick={narrator.stop}>إيقاف الصوت</button>}
     </div>
-    <div className="studio-options studio-backup-actions">
+    {!previewOnly && <div className="studio-options studio-backup-actions">
       <button type="button" onClick={() => { try { exportStudioBackup(studio); setMessage("تم تنزيل نسخة احتياطية من أعمالك."); } catch { setMessage("تعذر تنزيل النسخة الاحتياطية."); } }}>نزّل نسخة احتياطية</button>
       <button type="button" onClick={() => backupInputRef.current?.click()}>استرجع نسخة JSON</button>
       <input ref={backupInputRef} type="file" accept="application/json,.json" aria-label="اختر نسخة احتياطية بصيغة JSON" onChange={e => void restoreBackup(e.currentTarget.files?.[0])} hidden />
-    </div>
+    </div>}
     {tab === "paint" && <div className="studio-panel">
       <h3>مرسم الحيوانات</h3>
       <div className="studio-options">{ids.map(id => <button key={id} aria-pressed={animal === id} onClick={() => { setAnimal(id); setMessage(""); }}>{animals[id].label}</button>)}</div>
@@ -220,9 +223,9 @@ export default function CreatorStudio({ onBack }: { onBack: () => void }) {
     {tab === "gallery" && <StudioGallery art={studio.art} blocks={studio.blocks} onAnimal={id => { setAnimal(id); setTab("paint"); }} onBlocks={() => setTab("blocks")} />}
     {(tab === "paint" || tab === "blocks") && <div className="studio-options studio-actions"><button disabled={undoIndex < 0} onClick={undo}>تراجع</button>
       <button onClick={() => { remember(); if (tab === "paint") changeArt(emptyArt()); else setStudio(s => ({ ...s, blocks: Array(64).fill(null) })); }}>امسح اللوحة</button>
-      <button onClick={save}>احفظ أعمالي على الجهاز</button>
+      {!previewOnly && <button onClick={save}>احفظ أعمالي على الجهاز</button>}
     </div>}
-    <p className="studio-muted" role="status">{saveStatus === "pending" ? "جارٍ الحفظ على الجهاز…" : saveStatus === "saved" ? "✓ محفوظ على الجهاز" : saveStatus === "error" ? "تعذر الحفظ المحلي" : "الحفظ تلقائي على هذا الجهاز"}</p>
+    <p className="studio-muted" role="status">{previewOnly ? "وضع المعاينة · الحفظ متوقف" : saveStatus === "pending" ? "جارٍ الحفظ على الجهاز…" : saveStatus === "saved" ? "✓ محفوظ على الجهاز" : saveStatus === "error" ? "تعذر الحفظ المحلي" : "الحفظ تلقائي على هذا الجهاز"}</p>
     {message && <p role="status">{message}</p>}
   </section>;
 }

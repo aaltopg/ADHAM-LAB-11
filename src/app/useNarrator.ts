@@ -5,8 +5,8 @@ function signalNarration(playing: boolean) {
   window.dispatchEvent(new CustomEvent("adham-narration", { detail: playing }));
 }
 
-export function useNarrator(lines?: readonly RecordingLine[]) {
-  const speechAvailable = typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+export function useNarrator(lines?: readonly RecordingLine[], silent = false) {
+  const speechAvailable = !silent && typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
   const [files, setFiles] = useState<RecordingFiles>({});
   const [recordingStatus, setRecordingStatus] = useState<"idle" | "loading" | "ready" | "unavailable">("idle");
   const available = speechAvailable || Object.keys(files).length > 0;
@@ -54,7 +54,7 @@ export function useNarrator(lines?: readonly RecordingLine[]) {
     setStatus("idle");
   };
   const speak = (text: string, force = false) => {
-    if ((!enabledRef.current && !force) || !text) return;
+    if (silent || (!enabledRef.current && !force) || !text) return;
     const source = lines ? recordingFor(text, lines, files) : null;
     if (source) {
       const id = ++generation.current;
