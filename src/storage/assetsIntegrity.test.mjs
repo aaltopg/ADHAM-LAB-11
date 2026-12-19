@@ -35,7 +35,7 @@ describe("PWA and offline production assets", () => {
   });
 
   it("build pipeline generates the service worker after Vite has emitted hashed assets", () => {
-    const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as { scripts?: { build?: string } };
+    const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
     expect(packageJson.scripts?.build).toContain("node tools/generate-sw.mjs");
     expect(fs.existsSync(path.join(root, "tools/generate-sw.mjs"))).toBe(true);
   });
