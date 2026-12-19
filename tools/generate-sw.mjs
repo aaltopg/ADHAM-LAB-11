@@ -50,7 +50,7 @@ self.addEventListener("fetch", event => {
         }
         return response;
       } catch {
-        return (await caches.match(request)) || (await caches.match("/"));
+        return (await caches.match(request)) || (await caches.match("/")) || (await caches.match("/index.html"));
       }
     })());
     return;
