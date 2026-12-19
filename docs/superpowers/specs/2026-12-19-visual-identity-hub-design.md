@@ -21,14 +21,13 @@ Establish one coherent Modern 2.5D Comic visual language and replace the current
 - Global styles: `src/styles.css`; imported by `src/main.tsx`.
 - Existing `public/assets/adham-home-portrait.png` is an older manually isolated image with blue edge artifacts. It is not the canonical identity reference and must not be used to derive new costumes.
 - The project owner confirms the final approved sheet titled “ADHAM LAB 11 — MASTER CHARACTER REFERENCE SHEET — ENGINEERED WITH LOVE BY DAD. ❤️”.
-- Canonical archival destination: `docs/DESIGN/master-character-reference-sheet.png`. The exact original file must be copied unchanged when made available in the active execution context.
+- Canonical immutable source: `docs/DESIGN/Character_reference_sheet_for_boy_c2ee7969_2K.jpg` (Git blob SHA `092aa749a2296de081580d62747b7b643c3f0301`). The file is already present on `feat/visual-identity-hub`; do not rename, convert, overwrite, or recreate it.
 - No CompanionRobot component currently exists on the Phase 4 base branch.
 
 ## Approved Master Character Identity Contract
 - Approximate height: 145 cm; stylized body proportion: 7.5 heads.
 - Face: preserve Adham's actual smiling likeness; short black curly hair.
-- Skin `#F7C9A9`; hair `#1B181B`; jacket/trousers `#1A2A44`.
-- Neon Purple `#BA29E2`, Cyan `#B0F9FF`; metallic `#ADB4BB`.
+- Approved identity palette from the reference sheet: Main Outfit `#1A2A44`; Purple `#BA29E2`; Cyan `#B0F9FF`; Warm Gold `#FFC66B`; Skin `#F7C9A9`; Metallic `#ADB4BB`; hair `#1B181B`; shoes `#FFFFFF`.
 - White sneakers `#FFFFFF` with navy and neon sole accents.
 - Required luminous `A11` badge on left chest and technical backpack.
 - Half-finger tactical gloves and illuminated smartwatch.
@@ -37,12 +36,12 @@ Establish one coherent Modern 2.5D Comic visual language and replace the current
 - Champion: victory pose and joyful expression; use Victory animation and Birthday Finale references.
 - Preserve the source sheet unchanged. Every derivative must be a separate asset with documented source and transformations.
 
-## Asset availability rule
-The owner confirms approval, but the original image file was not available in the active repository inspection or connected Dropbox search at the time this spec was updated. Do not fabricate or approximate character-specific details. Implement component contracts and layout using an explicit pending-art state until the exact file is attached or placed at the canonical path. The old portrait may be a neutral temporary fallback only; it is not approved master art and must not be presented as any costume state.
+## Asset availability and provenance
+The approved original reference sheet is available at `docs/DESIGN/Character_reference_sheet_for_boy_c2ee7969_2K.jpg` (blob SHA `092aa749a2296de081580d62747b7b643c3f0301`). The approved nine-screen concept board is a separate source at `docs/DESIGN/Gallery_20261213_1797172375.jpg` (blob SHA `499050e30637a39973e41473d7cd23c73425cfbd`). Do not conflate the two files. Keep both originals immutable. Character-specific derivatives, crops, and UI components have not yet been produced; derive them from the reference sheet and record provenance. The old portrait may be a neutral temporary fallback only; it is not approved master art and must not be presented as any costume state.
 
 ## Visual system
-- Palette: Deep Navy #090B18; Obsidian #10172B; Neon Cyan #00D7E8; Glow Sky #B0F9FF; Neon Purple #BA29E2; Ultra Violet #8B4FE3; Warm Gold #FFC66B; Sand Gold #D9A66B; Ink Outline #070B14.
-- Typography: Lalezar for display headings; Cairo 400/600/700/900 for UI and body. Fonts must be bundled locally with verified licensing.
+- Interface foundation: Deep Navy #090B18; Obsidian #10172B; Ink Outline #070B14. Approved character palette: Main Outfit #1A2A44; Purple #BA29E2; Cyan #B0F9FF; Warm Gold #FFC66B; Skin #F7C9A9; Metallic #ADB4BB; Hair #1B181B; Shoes #FFFFFF.
+- Typography: Lalezar for display headings; Cairo 400/600/700/900 for UI and body. CSS font-family stacks may reference these families; bundle actual font files locally only after license/source verification, with no remote runtime dependency.
 - Components: comic-panel glass cards, ink outlines, restrained inner glow, tactile pressed states, visible focus rings, reduced-motion fallbacks.
 
 ## Main Hub structure
