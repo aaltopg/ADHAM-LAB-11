@@ -9,6 +9,7 @@ const PatternMiniGame = lazy(() => import("./PatternMiniGame"));
 const WindGliderMiniGame = lazy(() => import("./WindGliderMiniGame"));
 const BridgeBuilderMiniGame = lazy(() => import("./BridgeBuilderMiniGame"));
 const SequenceMiniGame = lazy(() => import("./SequenceMiniGame"));
+const CircuitPuzzleMiniGame = lazy(() => import("./CircuitPuzzleMiniGame"));
 const CarGarage = lazy(() => import("./CarGarage"));
 const CreatorStudio = lazy(() => import("./CreatorStudio"));
 
@@ -23,6 +24,7 @@ const scenes = [
   { title: "ممر الرياح", summary: "التمهيد ولعبة توجيه الطائرة." },
   { title: "ورشة الضوء", summary: "التمهيد ولعبة تركيب الجسر." },
   { title: "الختام والأنشطة", summary: "تحدي الذاكرة ورسالة الأسرة والجراج والاستوديو." },
+  { title: "نواة المنطق", summary: "توصيل مسارات الطاقة في لغز تفاعلي جديد." },
 ] as const;
 
 type WindView = "intro" | "game";
@@ -165,6 +167,7 @@ export default function VisualPreviewHub() {
       <button className="story-action preview-next" onClick={() => setActive(6)}>معاينة لغز البلورات التالي ←</button>
     </>;
     if (active === 6) return <PatternMiniGame onComplete={() => { setWindView("intro"); setActive(7); }} />;
+    if (active === 10) return <CircuitPuzzleMiniGame onComplete={() => setActive(7)} />;
     if (active === 7) return <section className="preview-group" dir="rtl">
       <div className="preview-subnav" role="group" aria-label="مشاهد ممر الرياح">
         <button className="home-tool" aria-pressed={windView === "intro"} onClick={() => setWindView("intro")}>التمهيد</button>
